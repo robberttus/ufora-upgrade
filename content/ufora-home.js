@@ -814,33 +814,45 @@
       return;
     }
 
-    const coursesCol = findColumnWrapper(coursesWidget, homepage);
-    const announcementsCol = findColumnWrapper(announcementsWidget, homepage);
-    const sameColumn = coursesCol && announcementsCol && coursesCol === announcementsCol;
-
-    [coursesWidget, announcementsWidget, coursesCol, announcementsCol].forEach((el) => {
-      if (!el) return;
-      el.style.removeProperty('display');
-      el.removeAttribute('data-ufora-plus-tab-hidden');
-      el.removeAttribute('data-ufora-plus-fullcol');
-    });
+    // Reset eerdere split-aanpassingen
+    clearWidgetSplit();
 
     const currentTab = getActiveTab();
     const showWidget = currentTab === 'courses' ? coursesWidget : announcementsWidget;
-    const hideWidget = currentTab === 'courses' ? announcementsWidget : coursesWidget;
-    const showCol = currentTab === 'courses' ? coursesCol : announcementsCol;
-    const hideCol = currentTab === 'courses' ? announcementsCol : coursesCol;
+    const showCol = findColumnWrapper(showWidget, homepage);
+    const showRow = showWidget.closest('.homepage-row');
 
-    hideWidget.style.setProperty('display', 'none', 'important');
-    hideWidget.setAttribute('data-ufora-plus-tab-hidden', '1');
-
-    if (!sameColumn && hideCol && !hasOtherVisibleWidgets(hideCol, hideWidget)) {
-      hideCol.style.setProperty('display', 'none', 'important');
-      hideCol.setAttribute('data-ufora-plus-tab-hidden', '1');
+    // Verberg ALLE andere widgets op de homepagina (incl. de witte Wegwijs-kaart op zowel Vakken als Aankondigingen!)
+    const allWidgets = homepage.querySelectorAll('.d2l-widget, .d2l-tile');
+    for (const w of allWidgets) {
+      if (w === showWidget || w.contains(showWidget) || showWidget.contains(w)) continue;
+      w.style.setProperty('display', 'none', 'important');
+      w.setAttribute('data-ufora-plus-tab-hidden', '1');
     }
 
+    // Verberg alle andere kolommen die de actieve widget niet bevatten
+    const allCols = homepage.querySelectorAll('[class*="homepage-col-"], [class*="d2l-homepage-col"]');
+    for (const col of allCols) {
+      if (col === showCol || col.contains(showWidget)) continue;
+      col.style.setProperty('display', 'none', 'important');
+      col.setAttribute('data-ufora-plus-tab-hidden', '1');
+    }
+
+    // Verberg alle andere rijen die de actieve widget niet bevatten
+    const allRows = homepage.querySelectorAll('.homepage-row');
+    for (const row of allRows) {
+      if (row === showRow || row.contains(showWidget)) continue;
+      row.style.setProperty('display', 'none', 'important');
+      row.setAttribute('data-ufora-plus-tab-hidden', '1');
+    }
+
+    // Geef de actieve sectie en haar kolom de volledige breedte
     if (showCol) {
+      showCol.style.removeProperty('display');
       showCol.setAttribute('data-ufora-plus-fullcol', '1');
+    }
+    if (showRow) {
+      showRow.style.removeProperty('display');
     }
     showWidget.style.removeProperty('display');
   }
