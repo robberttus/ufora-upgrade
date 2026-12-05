@@ -18,6 +18,7 @@
   let pinNavbarEnabled = true;
   let highlightActiveNav = true;
   let courseSwitcherEnabled = true;
+  let courseHomeLinkEnabled = true;
   let cachedCourses = [];
   let coursesCachedAt = 0;
   let coursesFetchPromise = null;
@@ -341,6 +342,37 @@
     }
   }
 
+  function applyCourseHomeLink(navContainer) {
+    if (!navContainer || isOnUforaHome()) return;
+    const courseId = getCurrentCourseId();
+    if (!courseId) return;
+
+    const links = navContainer.querySelectorAll('.d2l-navigation-s-item a.d2l-navigation-s-link, .d2l-navigation-s-item a[href]');
+    for (const a of links) {
+      if (a.closest(`[${PINNED_ATTR}="1"]`)) continue;
+      const origText = a.getAttribute('data-ufora-plus-orig-text');
+      const curText = (a.textContent || '').replace(/\s+/g, ' ').trim();
+      const isTarget = origText ? /^ufora$/i.test(origText) : /^ufora$/i.test(curText);
+      if (!isTarget) continue;
+
+      if (!origText) {
+        a.setAttribute('data-ufora-plus-orig-text', curText);
+        a.setAttribute('data-ufora-plus-orig-href', a.getAttribute('href') || '/d2l/home');
+      }
+
+      if (courseHomeLinkEnabled) {
+        a.textContent = 'Home';
+        a.title = 'Homepagina van dit vak';
+        a.setAttribute('href', `/d2l/home/${courseId}`);
+      } else {
+        a.textContent = a.getAttribute('data-ufora-plus-orig-text') || 'Ufora';
+        a.title = a.textContent;
+        a.setAttribute('href', a.getAttribute('data-ufora-plus-orig-href') || '/d2l/home');
+      }
+      break;
+    }
+  }
+
   function applyCourseHeaderVisibility(navContainer) {
     if (!navContainer || isOnUforaHome()) return;
 
@@ -422,6 +454,7 @@
     restoreAllDropdownItems(otherGroup, otherItems);
 
     if (pinnedSet.size === 0) {
+      applyCourseHomeLink(navContainer);
       applyCourseHeaderVisibility(navContainer);
       applyActiveHighlight(navContainer, uforaGroup, otherGroup, uforaItems, otherItems);
       return;
@@ -520,6 +553,7 @@
       }
     }
 
+    applyCourseHomeLink(navContainer);
     applyCourseHeaderVisibility(navContainer);
     applyActiveHighlight(navContainer, uforaGroup, otherGroup, uforaItems, otherItems);
   }
@@ -1002,6 +1036,7 @@
           pinNavbarEnabled = data.settings?.pinNavbarEnabled !== false;
           highlightActiveNav = data.settings?.highlightActiveNav !== false;
           courseSwitcherEnabled = data.settings?.courseSwitcherEnabled !== false;
+          courseHomeLinkEnabled = data.settings?.courseHomeLinkEnabled !== false;
           cachedCourses = Array.isArray(data.cachedCourses) ? data.cachedCourses : [];
           coursesCachedAt = Number(data.coursesCachedAt) || 0;
 
@@ -1051,6 +1086,7 @@
           pinNavbarEnabled = changes.settings.newValue.pinNavbarEnabled !== false;
           highlightActiveNav = changes.settings.newValue.highlightActiveNav !== false;
           courseSwitcherEnabled = changes.settings.newValue.courseSwitcherEnabled !== false;
+          courseHomeLinkEnabled = changes.settings.newValue.courseHomeLinkEnabled !== false;
           shouldRerender = true;
         }
         if (shouldRerender) {

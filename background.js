@@ -11,9 +11,11 @@ const DEFAULT_SETTINGS = {
   pinNavbarEnabled: true,     // Vastmaken van Ufora-tools / Overige tools aan blauwe header
   courseSwitcherEnabled: true,// Hover op UGent-logo / vaknaam toont snelle vakkenlijst + Home
   homeSplitTabs: true,        // Scheid Vakken en Aankondigingen in de blauwe header op de homepagina
+  homeDefaultTab: 'courses',  // 'courses' | 'announcements' (standaard startpagina bij gesplitste homepagina)
   homeMergeDropdowns: true,   // Voeg de 2 uitklapmenu's (Ufora & UGent) op de homepagina samen tot "Andere"
   homeHideDropdowns: true,    // Verberg overbodige uitklapmenu's op de homepagina
   homeFixFooter: true,        // Vervang de homepagina-footer door 1 strakke blauwe footer zonder scrollbar
+  courseHomeLinkEnabled: true,// Vervang 'Ufora' in vak-header door 'Home' (verwijst naar vak-homepagina)
   renameDownloads: true,      // Bestanden op Inhoud-pagina downloaden met Ufora-weergavenaam
   contentViewsEnabled: true,  // Extra weergaves (Doorlopend & Bestandsbeheer) op Inhoud-pagina
   contentViewMode: 'ufora',   // 'ufora' | 'continuous' | 'explorer'

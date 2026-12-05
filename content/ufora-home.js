@@ -14,6 +14,7 @@
 
   let settings = {
     homeSplitTabs: true,
+    homeDefaultTab: 'courses',
     homeMergeDropdowns: true,
     homeHideDropdowns: true,
     homeFixFooter: true,
@@ -25,7 +26,7 @@
   let hiddenHomeHeaderItems = [];
   let cachedDiscovered = { uforaTools: [], otherTools: [], homeTools: [] };
   let cachedHeaderItems = { home: [], course: [] };
-  let activeTab = 'courses'; // 'courses' | 'announcements'
+  let activeTab = null; // Wordt gezet uit sessionStorage of settings.homeDefaultTab
   let syncTimer = null;
 
   try {
@@ -35,6 +36,11 @@
     }
   } catch {
     // Negeer
+  }
+
+  function getActiveTab() {
+    if (activeTab === 'courses' || activeTab === 'announcements') return activeTab;
+    return settings.homeDefaultTab === 'announcements' ? 'announcements' : 'courses';
   }
 
   /**
@@ -73,6 +79,26 @@
     return (heading?.textContent || '').replace(/\s+/g, ' ').trim();
   }
 
+  function getDeepTextAndAnchors(root) {
+    let text = (root?.textContent || '').trim();
+    const anchors = queryAllDeep(root, 'a[href]');
+
+    // Controleer ook same-origin iframes (Brightspace rendert sommige custom UGent-widgets in een iframe)
+    const iframes = queryAllDeep(root, 'iframe');
+    for (const ifr of iframes) {
+      try {
+        const doc = ifr.contentDocument;
+        if (!doc?.body) continue;
+        text += ' ' + (doc.body.textContent || '');
+        const ifrAnchors = queryAllDeep(doc.body, 'a[href]');
+        for (const a of ifrAnchors) anchors.push(a);
+      } catch {
+        // Cross-origin iframe
+      }
+    }
+    return { text: text.toLowerCase(), anchors };
+  }
+
   function findHomepageWidgets() {
     const homepage =
       document.querySelector('.d2l-homepage') ||
@@ -84,6 +110,7 @@
         coursesWidget: null,
         announcementsWidget: null,
         linksWidget: null,
+        linksAnchors: [],
         footerBlocks: [],
       };
     }
@@ -92,11 +119,12 @@
     let coursesWidget = null;
     let announcementsWidget = null;
     let linksWidget = null;
+    let linksAnchors = [];
     const footerBlocks = [];
 
     for (const w of widgets) {
       const title = getWidgetHeadingText(w).toLowerCase();
-      const textSample = (w.textContent || '').toLowerCase();
+      const { text: textSample, anchors } = getDeepTextAndAnchors(w);
 
       // Detecteer "Mijn cursussen" / "Mijn vakken" widget
       if (
@@ -130,6 +158,7 @@
           /archief\s+ufora-aankondigingen/i.test(textSample))
       ) {
         linksWidget = w;
+        linksAnchors = anchors;
         continue;
       }
 
@@ -152,6 +181,25 @@
       }
     }
 
+    // Fallback als de Wegwijs-kaart niet in .d2l-widget zit maar in een losse .d2l-tile / div / shadow DOM
+    if (!linksWidget) {
+      const allLinks = queryAllDeep(homepage, 'a[href]');
+      const wegwijsLink = allLinks.find((a) =>
+        /wegwijs\s+voor\s+studenten|onderwijstools\s+en\s+lesopnames|archief\s+ufora-aankondigingen/i.test(
+          (a.textContent || '').trim()
+        )
+      );
+      if (wegwijsLink) {
+        const container =
+          wegwijsLink.closest('.d2l-widget, .d2l-tile, .d2l-box, section, aside') ||
+          wegwijsLink.parentElement?.parentElement;
+        if (container && container !== homepage && container !== coursesWidget && container !== announcementsWidget) {
+          linksWidget = container;
+          linksAnchors = getDeepTextAndAnchors(container).anchors;
+        }
+      }
+    }
+
     // Zoek ook losse UGent-footer elementen of D2L "Mogelijk gemaakt door" balken
     const extraFooters = document.querySelectorAll(
       'body > footer, .d2l-page-footer, .d2l-footer, .d2l-homepage-footer, .d2l-powered-by, [class*="powered-by"], [class*="d2l-footer"]'
@@ -170,7 +218,7 @@
       }
     }
 
-    return { homepage, coursesWidget, announcementsWidget, linksWidget, footerBlocks };
+    return { homepage, coursesWidget, announcementsWidget, linksWidget, linksAnchors, footerBlocks };
   }
 
   /* ==========================================================================
@@ -327,25 +375,38 @@
      2. Blauwe homepagina-header: Vakken, Aankondigingen, Agenda, Andere
      ========================================================================== */
 
+  function isElementVisible(el) {
+    if (!el) return false;
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+
   /**
-   * Zoekt de EXACTE directe parent van de `.d2l-navigation-s-item` elementen in de blauwe header,
-   * zodat we nooit een buitenste wrapper per ongeluk verbergen.
+   * Zoekt de EXACTE zichtbare directe parent van de `.d2l-navigation-s-item` elementen in de blauwe header,
+   * zodat we nooit een verborgen mobiel menu of buitenste wrapper raken.
    */
   function findHomeNavContainer() {
     const header = document.querySelector('header') || document.body;
     if (!header) return null;
 
+    // 1. Geef altijd voorrang aan de container rond de zichtbare 'Agenda'-link in de blauwe balk
+    const agendaLinks = queryAllDeep(header, 'a[href*="/d2l/le/calendar"]');
+    for (const a of agendaLinks) {
+      const item = a.closest('.d2l-navigation-s-item') || a.parentElement;
+      if (item && item.parentElement && isElementVisible(item.parentElement)) {
+        return item.parentElement;
+      }
+    }
+
+    // 2. Zoek anders het eerste zichtbare originele .d2l-navigation-s-item
     const allItems = queryAllDeep(header, '.d2l-navigation-s-item');
     for (const item of allItems) {
       if (item.getAttribute(HOME_NAV_ATTR) === '1') continue;
-      if (item.parentElement) return item.parentElement;
-    }
-
-    // Fallback: zoek via een bekende link (Agenda) in de header
-    const agendaLink = queryAllDeep(header, 'a[href*="/d2l/le/calendar"]')[0];
-    if (agendaLink) {
-      const item = agendaLink.closest('.d2l-navigation-s-item') || agendaLink.parentElement;
-      if (item?.parentElement) return item.parentElement;
+      if (item.parentElement && isElementVisible(item.parentElement)) {
+        return item.parentElement;
+      }
     }
 
     return null;
@@ -635,10 +696,11 @@
       el.removeAttribute('data-ufora-plus-fullcol');
     });
 
-    const showWidget = activeTab === 'courses' ? coursesWidget : announcementsWidget;
-    const hideWidget = activeTab === 'courses' ? announcementsWidget : coursesWidget;
-    const showCol = activeTab === 'courses' ? coursesCol : announcementsCol;
-    const hideCol = activeTab === 'courses' ? announcementsCol : coursesCol;
+    const currentTab = getActiveTab();
+    const showWidget = currentTab === 'courses' ? coursesWidget : announcementsWidget;
+    const hideWidget = currentTab === 'courses' ? announcementsWidget : coursesWidget;
+    const showCol = currentTab === 'courses' ? coursesCol : announcementsCol;
+    const hideCol = currentTab === 'courses' ? announcementsCol : coursesCol;
 
     hideWidget.style.setProperty('display', 'none', 'important');
     hideWidget.setAttribute('data-ufora-plus-tab-hidden', '1');
@@ -709,11 +771,10 @@
     const dropdownGroups = [];
 
     for (const item of originalItems) {
-      const hasDirectNavLink = Boolean(
-        item.querySelector(':scope > a.d2l-navigation-s-link, :scope > a[href]')
-      );
+      const label = getNavItemLabel(item);
+      const isHomeDropdownName = /^(ufora|ugent)$/i.test(label);
       const hasDropdown =
-        !hasDirectNavLink &&
+        isHomeDropdownName &&
         Boolean(
           item.querySelector(
             'd2l-dropdown, d2l-menu, .d2l-navigation-s-group-text, d2l-navigation-s-group'
@@ -758,7 +819,7 @@
       });
 
       if (settings.highlightActiveNav) {
-        if (activeTab === 'courses') vakken.link.setAttribute(HOME_ACTIVE_ATTR, '1');
+        if (getActiveTab() === 'courses') vakken.link.setAttribute(HOME_ACTIVE_ATTR, '1');
         else aankondigingen.link.setAttribute(HOME_ACTIVE_ATTR, '1');
       }
 
@@ -875,11 +936,11 @@
     return links;
   }
 
-  function extractQuickLinksWidget(linksWidget) {
-    if (!linksWidget) return [];
+  function extractQuickLinksWidget(linksWidget, preCollectedAnchors = []) {
+    if (!linksWidget && preCollectedAnchors.length === 0) return [];
     const out = [];
     const seen = new Set();
-    const anchors = queryAllDeep(linksWidget, 'a[href]');
+    const anchors = preCollectedAnchors.length > 0 ? preCollectedAnchors : queryAllDeep(linksWidget, 'a[href]');
     for (const a of anchors) {
       const text = (a.textContent || '').replace(/\s+/g, ' ').trim();
       const href = a.getAttribute('href') || '';
@@ -895,7 +956,7 @@
     return out;
   }
 
-  function applyFooterFix(homepage, linksWidget, footerBlocks) {
+  function applyFooterFix(homepage, linksWidget, linksAnchors, footerBlocks) {
     const existingStyle = document.getElementById(STYLE_FOOTER_ID);
     const existingBlueFooter = document.getElementById(BLUE_FOOTER_ID);
 
@@ -910,7 +971,7 @@
     }
 
     const links = extractFooterLinks(footerBlocks);
-    const quickLinks = extractQuickLinksWidget(linksWidget);
+    const quickLinks = extractQuickLinksWidget(linksWidget, linksAnchors);
 
     const blocksToHide = [...(footerBlocks || [])];
     if (linksWidget) blocksToHide.push(linksWidget);
@@ -1118,10 +1179,10 @@
 
   function applyAll() {
     if (!isMainHomepage()) return;
-    const { homepage, coursesWidget, announcementsWidget, linksWidget, footerBlocks } =
+    const { homepage, coursesWidget, announcementsWidget, linksWidget, linksAnchors, footerBlocks } =
       findHomepageWidgets();
     applyHideDropdowns();
-    applyFooterFix(homepage, linksWidget, footerBlocks);
+    applyFooterFix(homepage, linksWidget, linksAnchors, footerBlocks);
     applyWidgetSplit(homepage, coursesWidget, announcementsWidget);
     applyHomeHeader(homepage, coursesWidget, announcementsWidget);
   }
@@ -1142,6 +1203,7 @@
           const s = data.settings || {};
           settings = {
             homeSplitTabs: s.homeSplitTabs !== false,
+            homeDefaultTab: s.homeDefaultTab === 'announcements' ? 'announcements' : 'courses',
             homeMergeDropdowns: s.homeMergeDropdowns !== false,
             homeHideDropdowns: s.homeHideDropdowns !== false,
             homeFixFooter: s.homeFixFooter !== false,
@@ -1174,6 +1236,7 @@
           const s = changes.settings.newValue;
           settings = {
             homeSplitTabs: s.homeSplitTabs !== false,
+            homeDefaultTab: s.homeDefaultTab === 'announcements' ? 'announcements' : 'courses',
             homeMergeDropdowns: s.homeMergeDropdowns !== false,
             homeHideDropdowns: s.homeHideDropdowns !== false,
             homeFixFooter: s.homeFixFooter !== false,

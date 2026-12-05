@@ -328,6 +328,19 @@
         <div class="setting-row">
           <div>
             <div class="setting-label-row">
+              <span class="setting-label">Vakken-header: 'Ufora' vervangen door 'Home'</span>
+              <button type="button" class="info-tip" data-tip="Vervangt de link 'Ufora' in de blauwe header van een vak door 'Home', die rechtstreeks naar de homepagina van dat vak gaat." aria-label="Uitleg">i</button>
+            </div>
+          </div>
+          <label class="switch">
+            <input id="settingCourseHomeLink" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label-row">
               <span class="setting-label">Homepagina: Vakken &amp; Aankondigingen scheiden</span>
               <button type="button" class="info-tip" data-tip="Scheidt Vakken en Aankondigingen op de homepagina en plaatst ze rechtstreeks in de blauwe headerbalk." aria-label="Uitleg">i</button>
             </div>
@@ -336,6 +349,19 @@
             <input id="settingHomeSplitTabs" type="checkbox" checked />
             <span class="slider"></span>
           </label>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label-row">
+              <span class="setting-label">Homepagina: Standaard startpagina</span>
+              <button type="button" class="info-tip" data-tip="Kies of je op de gesplitste homepagina standaard op Vakken of op Aankondigingen start." aria-label="Uitleg">i</button>
+            </div>
+          </div>
+          <select id="settingHomeDefaultTab" class="select-input">
+            <option value="courses">Vakken</option>
+            <option value="announcements">Aankondigingen</option>
+          </select>
         </div>
 
         <div class="setting-row">
@@ -417,20 +443,26 @@
               <span class="slider"></span>
             </label>
           </div>
-          <p class="setting-help">Selecteer welke items van Ufora-tools en van Overige tools je wilt vastmaken.</p>
+          <p class="setting-help">Kies apart voor de homepagina en de vakkenpagina welke items je aan de blauwe header wilt vastmaken.</p>
           <div id="settingsToolsContainer">
-            <div class="tools-group">
-              <div class="tools-group-title">Ufora-tools</div>
-              <div id="settingsUforaToolsList" class="tools-checkbox-grid"></div>
-            </div>
-            <div class="tools-group">
-              <div class="tools-group-title">Overige tools</div>
-              <div id="settingsOtherToolsList" class="tools-checkbox-grid"></div>
-            </div>
-            <div class="tools-group">
-              <div class="tools-group-title">Homepagina (Andere)</div>
-              <div id="settingsHomeToolsList" class="tools-checkbox-grid"></div>
-            </div>
+            <details class="manual-details" style="margin-bottom:10px;">
+              <summary>Homepagina</summary>
+              <div class="tools-group" style="margin-top:10px;">
+                <div class="tools-group-title">Andere (Ufora &amp; UGent)</div>
+                <div id="settingsHomeToolsList" class="tools-checkbox-grid"></div>
+              </div>
+            </details>
+            <details class="manual-details">
+              <summary>Vakkenpagina</summary>
+              <div class="tools-group" style="margin-top:10px;">
+                <div class="tools-group-title">Ufora-tools</div>
+                <div id="settingsUforaToolsList" class="tools-checkbox-grid"></div>
+              </div>
+              <div class="tools-group">
+                <div class="tools-group-title">Overige tools</div>
+                <div id="settingsOtherToolsList" class="tools-checkbox-grid"></div>
+              </div>
+            </details>
           </div>
         </div>
 

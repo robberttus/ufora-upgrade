@@ -24,7 +24,9 @@ const openScheduleBtn = document.getElementById('openScheduleBtn');
 const enabledToggle = document.getElementById('enabledToggle');
 const highlightNavToggle = document.getElementById('highlightNavToggle');
 const courseSwitcherToggle = document.getElementById('courseSwitcherToggle');
+const courseHomeLinkToggle = document.getElementById('courseHomeLinkToggle');
 const homeSplitTabsToggle = document.getElementById('homeSplitTabsToggle');
+const homeDefaultTabSelect = document.getElementById('homeDefaultTabSelect');
 const homeMergeDropdownsToggle = document.getElementById('homeMergeDropdownsToggle');
 const homeHideDropdownsToggle = document.getElementById('homeHideDropdownsToggle');
 const homeFixFooterToggle = document.getElementById('homeFixFooterToggle');
@@ -253,7 +255,9 @@ async function init() {
     enabledToggle.checked = state.enabled !== false;
     highlightNavToggle.checked = state.settings?.highlightActiveNav !== false;
     courseSwitcherToggle.checked = state.settings?.courseSwitcherEnabled !== false;
+    courseHomeLinkToggle.checked = state.settings?.courseHomeLinkEnabled !== false;
     homeSplitTabsToggle.checked = state.settings?.homeSplitTabs !== false;
+    homeDefaultTabSelect.value = state.settings?.homeDefaultTab === 'announcements' ? 'announcements' : 'courses';
     homeMergeDropdownsToggle.checked = state.settings?.homeMergeDropdowns !== false;
     homeHideDropdownsToggle.checked = state.settings?.homeHideDropdowns !== false;
     homeFixFooterToggle.checked = state.settings?.homeFixFooter !== false;
@@ -362,10 +366,24 @@ courseSwitcherToggle.addEventListener('change', () => {
   });
 });
 
+courseHomeLinkToggle.addEventListener('change', () => {
+  chrome.runtime.sendMessage({
+    type: 'UPDATE_SETTINGS',
+    settings: { courseHomeLinkEnabled: courseHomeLinkToggle.checked },
+  });
+});
+
 homeSplitTabsToggle.addEventListener('change', () => {
   chrome.runtime.sendMessage({
     type: 'UPDATE_SETTINGS',
     settings: { homeSplitTabs: homeSplitTabsToggle.checked },
+  });
+});
+
+homeDefaultTabSelect.addEventListener('change', () => {
+  chrome.runtime.sendMessage({
+    type: 'UPDATE_SETTINGS',
+    settings: { homeDefaultTab: homeDefaultTabSelect.value },
   });
 });
 

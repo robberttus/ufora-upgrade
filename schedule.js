@@ -50,7 +50,9 @@ const appState = {
     highlightActiveNav: true,
     pinNavbarEnabled: true,
     courseSwitcherEnabled: true,
+    courseHomeLinkEnabled: true,
     homeSplitTabs: true,
+    homeDefaultTab: 'courses',
     homeMergeDropdowns: true,
     homeHideDropdowns: true,
     homeFixFooter: true,
@@ -153,7 +155,9 @@ const els = {
   settingTheme: document.getElementById('settingTheme'),
   settingHighlightActiveNav: document.getElementById('settingHighlightActiveNav'),
   settingCourseSwitcher: document.getElementById('settingCourseSwitcher'),
+  settingCourseHomeLink: document.getElementById('settingCourseHomeLink'),
   settingHomeSplitTabs: document.getElementById('settingHomeSplitTabs'),
+  settingHomeDefaultTab: document.getElementById('settingHomeDefaultTab'),
   settingHomeMergeDropdowns: document.getElementById('settingHomeMergeDropdowns'),
   settingHomeHideDropdowns: document.getElementById('settingHomeHideDropdowns'),
   settingHomeFixFooter: document.getElementById('settingHomeFixFooter'),
@@ -1287,7 +1291,9 @@ function openSettingsModal() {
       : 'light';
   els.settingHighlightActiveNav.checked = appState.settings.highlightActiveNav !== false;
   els.settingCourseSwitcher.checked = appState.settings.courseSwitcherEnabled !== false;
+  els.settingCourseHomeLink.checked = appState.settings.courseHomeLinkEnabled !== false;
   els.settingHomeSplitTabs.checked = appState.settings.homeSplitTabs !== false;
+  els.settingHomeDefaultTab.value = appState.settings.homeDefaultTab === 'announcements' ? 'announcements' : 'courses';
   els.settingHomeMergeDropdowns.checked = appState.settings.homeMergeDropdowns !== false;
   els.settingHomeHideDropdowns.checked = appState.settings.homeHideDropdowns !== false;
   els.settingHomeFixFooter.checked = appState.settings.homeFixFooter !== false;
@@ -1683,11 +1689,27 @@ function bindEvents() {
     });
   });
 
+  els.settingCourseHomeLink.addEventListener('change', async () => {
+    appState.settings.courseHomeLinkEnabled = els.settingCourseHomeLink.checked;
+    await sendMessage({
+      type: 'UPDATE_SETTINGS',
+      settings: { courseHomeLinkEnabled: appState.settings.courseHomeLinkEnabled },
+    });
+  });
+
   els.settingHomeSplitTabs.addEventListener('change', async () => {
     appState.settings.homeSplitTabs = els.settingHomeSplitTabs.checked;
     await sendMessage({
       type: 'UPDATE_SETTINGS',
       settings: { homeSplitTabs: appState.settings.homeSplitTabs },
+    });
+  });
+
+  els.settingHomeDefaultTab.addEventListener('change', async () => {
+    appState.settings.homeDefaultTab = els.settingHomeDefaultTab.value;
+    await sendMessage({
+      type: 'UPDATE_SETTINGS',
+      settings: { homeDefaultTab: appState.settings.homeDefaultTab },
     });
   });
 

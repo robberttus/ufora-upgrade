@@ -79,6 +79,17 @@
 
       <div class="toggle-item">
         <div class="toggle-label-row">
+          <span class="toggle-title">Vak: 'Ufora' vervangen door 'Home'</span>
+          <button type="button" class="info-tip" data-tip="Vervangt de link 'Ufora' in de blauwe header van een vak door 'Home', die rechtstreeks naar de homepagina van dat vak gaat." aria-label="Uitleg">i</button>
+        </div>
+        <label class="switch">
+          <input id="courseHomeLinkToggle" type="checkbox" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-item">
+        <div class="toggle-label-row">
           <span class="toggle-title">Home: Vakken &amp; Aankondigingen</span>
           <button type="button" class="info-tip" data-tip="Scheidt Vakken en Aankondigingen op de homepagina en plaatst ze rechtstreeks in de blauwe headerbalk." aria-label="Uitleg">i</button>
         </div>
@@ -86,6 +97,17 @@
           <input id="homeSplitTabsToggle" type="checkbox" checked />
           <span class="slider"></span>
         </label>
+      </div>
+
+      <div class="toggle-item">
+        <div class="toggle-label-row">
+          <span class="toggle-title">Home: Startpagina</span>
+          <button type="button" class="info-tip" data-tip="Kies welk menu standaard geopend wordt op de homepagina wanneer Vakken en Aankondigingen gesplitst zijn." aria-label="Uitleg">i</button>
+        </div>
+        <select id="homeDefaultTabSelect" class="popup-select">
+          <option value="courses">Vakken</option>
+          <option value="announcements">Aankondigingen</option>
+        </select>
       </div>
 
       <div class="toggle-item">
@@ -161,14 +183,30 @@
             <span class="slider"></span>
           </label>
         </div>
-        <p class="tools-desc">Selecteer welke items van Ufora-tools en van Overige tools je wilt vastmaken.</p>
+        <p class="tools-desc">Kies apart voor de homepagina en voor vakken welke items je aan de blauwe header wilt vastmaken.</p>
         <div id="popupToolsWrap">
-          <div class="tools-subhead">Ufora-tools</div>
-          <div id="popupUforaTools" class="tools-grid"></div>
-          <div class="tools-subhead">Overige tools</div>
-          <div id="popupOtherTools" class="tools-grid"></div>
-          <div class="tools-subhead">Homepagina (Andere)</div>
-          <div id="popupHomeTools" class="tools-grid"></div>
+          <details class="tools-details" style="margin-bottom:8px;">
+            <summary class="tools-summary">
+              <span>Homepagina</span>
+              <span class="pinned-count">▾</span>
+            </summary>
+            <div class="tools-body">
+              <div class="tools-subhead">Andere (Ufora &amp; UGent)</div>
+              <div id="popupHomeTools" class="tools-grid"></div>
+            </div>
+          </details>
+          <details class="tools-details">
+            <summary class="tools-summary">
+              <span>Vakkenpagina</span>
+              <span class="pinned-count">▾</span>
+            </summary>
+            <div class="tools-body">
+              <div class="tools-subhead">Ufora-tools</div>
+              <div id="popupUforaTools" class="tools-grid"></div>
+              <div class="tools-subhead">Overige tools</div>
+              <div id="popupOtherTools" class="tools-grid"></div>
+            </div>
+          </details>
         </div>
       </div>
     </details>
