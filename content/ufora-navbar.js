@@ -2,23 +2,22 @@
   'use strict';
 
   const PINNED_ATTR = 'data-ufora-plus-pinned';
+  const HIDDEN_ORIG_ATTR = 'data-ufora-plus-orig-hidden';
   const ACTIVE_ATTR = 'data-ufora-plus-active';
   const STYLE_ID = 'ufora-plus-navbar-style';
+  const COURSE_ANDER_MENU_ID = 'ufora-plus-course-ander-menu';
   const SWITCHER_ID = 'ufora-plus-course-switcher';
   const SWITCHER_STYLE_ID = 'ufora-plus-switcher-style';
   const SWITCHER_BOUND_ATTR = 'data-ufora-plus-switcher-bound';
   const COURSES_CACHE_TTL_MS = 10 * 60 * 1000;
+  const DEFAULT_COURSE_PINNED = ['Home', 'Inhoud', 'Agenda', 'Aankondigingen', 'Groepen'];
   const UFORA_TOOLS_REGEX = /^ufora[-\s]*tools$|^course\s*tools$/i;
   const OTHER_TOOLS_REGEX = /^overige\s*tools$|^other\s*tools$|^more\s*tools$/i;
 
-  let pinnedTools = [];
-  let hiddenCourseHeaderItems = [];
-  let cachedDiscovered = { uforaTools: [], otherTools: [] };
-  let cachedHeaderItems = { home: [], course: [] };
-  let pinNavbarEnabled = true;
+  let pinnedTools = [...DEFAULT_COURSE_PINNED];
+  let cachedDiscovered = { uforaTools: [], otherTools: [], homeTools: [], courseTools: [] };
   let highlightActiveNav = true;
   let courseSwitcherEnabled = true;
-  let courseHomeLinkEnabled = true;
   let cachedCourses = [];
   let coursesCachedAt = 0;
   let coursesFetchPromise = null;
@@ -35,6 +34,74 @@
         text-underline-offset: 6px !important;
         text-decoration-thickness: 2px !important;
         font-weight: 600 !important;
+      }
+
+      .up-course-ander-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: transparent;
+        border: none;
+        color: #ffffff;
+        font-family: inherit;
+        font-size: 0.95rem;
+        font-weight: 400;
+        padding: 4px 2px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .up-course-ander-btn:hover {
+        text-decoration: underline;
+        text-underline-offset: 6px;
+      }
+
+      .up-course-ander-btn svg {
+        width: 14px;
+        height: 14px;
+        transition: transform 0.14s ease;
+      }
+
+      .up-course-ander-btn[aria-expanded="true"] svg {
+        transform: rotate(180deg);
+      }
+
+      #${COURSE_ANDER_MENU_ID} {
+        position: fixed;
+        z-index: 2147483640;
+        min-width: 220px;
+        max-width: 300px;
+        max-height: 70vh;
+        overflow-y: auto;
+        background: #ffffff;
+        border: 1px solid #d8e1ec;
+        border-radius: 10px;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.08);
+        padding: 6px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        display: none;
+      }
+
+      #${COURSE_ANDER_MENU_ID}.is-open {
+        display: block;
+      }
+
+      #${COURSE_ANDER_MENU_ID} a {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 9px 12px;
+        border-radius: 7px;
+        text-decoration: none;
+        color: #1e293b;
+        font-size: 13.5px;
+        line-height: 1.35;
+      }
+
+      #${COURSE_ANDER_MENU_ID} a:hover {
+        background: #f1f5f9;
+        color: #1e64c8;
       }
     `;
     (document.head || document.documentElement).appendChild(style);
@@ -320,8 +387,87 @@
     return wrapper;
   }
 
-  function persistDiscoveredCourseHeaderItems(names) {
-    const prev = Array.isArray(cachedHeaderItems.course) ? cachedHeaderItems.course : [];
+  function closeCourseAnderMenu() {
+    const menu = document.getElementById(COURSE_ANDER_MENU_ID);
+    if (menu) menu.classList.remove('is-open');
+    document.querySelectorAll('.up-course-ander-btn[aria-expanded="true"]').forEach((b) => {
+      b.setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  function buildCourseAnderDropdown(remainingItems, templateItem, isActive) {
+    const wrapper = document.createElement('div');
+    wrapper.className = templateItem ? templateItem.className : 'd2l-navigation-s-item';
+    wrapper.setAttribute(PINNED_ATTR, '1');
+    wrapper.style.display = 'inline-flex';
+    wrapper.style.alignItems = 'center';
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'up-course-ander-btn';
+    btn.setAttribute('aria-haspopup', 'menu');
+    btn.setAttribute('aria-expanded', 'false');
+    if (isActive && highlightActiveNav) {
+      btn.setAttribute(ACTIVE_ATTR, '1');
+    }
+    btn.innerHTML =
+      '<span>Ander</span><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5.5 7.5L10 12L14.5 7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      let menu = document.getElementById(COURSE_ANDER_MENU_ID);
+      const isAlreadyOpen = menu && menu.classList.contains('is-open');
+      closeCourseAnderMenu();
+      if (isAlreadyOpen) return;
+
+      if (!menu) {
+        menu = document.createElement('div');
+        menu.id = COURSE_ANDER_MENU_ID;
+        menu.setAttribute('role', 'menu');
+        document.body.appendChild(menu);
+      }
+
+      menu.textContent = '';
+      for (const it of remainingItems) {
+        const a = document.createElement('a');
+        a.href = it.href;
+        a.textContent = it.text;
+        a.setAttribute('role', 'menuitem');
+        if (it.target) {
+          a.target = it.target;
+          if (it.target === '_blank') a.rel = 'noopener noreferrer';
+        }
+        menu.appendChild(a);
+      }
+
+      const r = btn.getBoundingClientRect();
+      const left = Math.max(12, Math.min(r.left, window.innerWidth - 240));
+      menu.style.left = `${Math.round(left)}px`;
+      menu.style.top = `${Math.round(r.bottom + 8)}px`;
+      menu.classList.add('is-open');
+      btn.setAttribute('aria-expanded', 'true');
+    });
+
+    wrapper.appendChild(btn);
+    return wrapper;
+  }
+
+  document.addEventListener('click', (e) => {
+    const menu = document.getElementById(COURSE_ANDER_MENU_ID);
+    if (!menu || !menu.classList.contains('is-open')) return;
+    if (menu.contains(e.target)) return;
+    if (e.target?.closest?.('.up-course-ander-btn')) return;
+    closeCourseAnderMenu();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeCourseAnderMenu();
+  });
+
+  function persistDiscoveredCourseTools(names) {
+    const prev = Array.isArray(cachedDiscovered.courseTools) ? cachedDiscovered.courseTools : [];
     const seen = new Set(prev.map((x) => x.toLowerCase()));
     const next = [...prev];
     for (const name of names) {
@@ -331,10 +477,10 @@
       next.push(clean);
     }
     if (next.length !== prev.length) {
-      cachedHeaderItems = { ...cachedHeaderItems, course: next };
+      cachedDiscovered = { ...cachedDiscovered, courseTools: next };
       try {
         if (chrome?.runtime?.id) {
-          chrome.storage.local.set({ discoveredHeaderItems: cachedHeaderItems });
+          chrome.storage.local.set({ discoveredTools: cachedDiscovered });
         }
       } catch {
         // Negeer
@@ -342,147 +488,102 @@
     }
   }
 
-  function applyCourseHomeLink(navContainer) {
-    if (!navContainer || isOnUforaHome()) return;
-    const courseId = getCurrentCourseId();
-    if (!courseId) return;
+  function findCourseNavContainer() {
+    const header = document.querySelector('header') || document.body;
+    if (!header) return null;
 
-    const links = navContainer.querySelectorAll('.d2l-navigation-s-item a.d2l-navigation-s-link, .d2l-navigation-s-item a[href]');
-    for (const a of links) {
-      if (a.closest(`[${PINNED_ATTR}="1"]`)) continue;
-      const origText = a.getAttribute('data-ufora-plus-orig-text');
-      const curText = (a.textContent || '').replace(/\s+/g, ' ').trim();
-      const isTarget = origText ? /^ufora$/i.test(origText) : /^ufora$/i.test(curText);
-      if (!isTarget) continue;
-
-      if (!origText) {
-        a.setAttribute('data-ufora-plus-orig-text', curText);
-        a.setAttribute('data-ufora-plus-orig-href', a.getAttribute('href') || '/d2l/home');
-      }
-
-      if (courseHomeLinkEnabled) {
-        a.textContent = 'Home';
-        a.title = 'Homepagina van dit vak';
-        a.setAttribute('href', `/d2l/home/${courseId}`);
-      } else {
-        a.textContent = a.getAttribute('data-ufora-plus-orig-text') || 'Ufora';
-        a.title = a.textContent;
-        a.setAttribute('href', a.getAttribute('data-ufora-plus-orig-href') || '/d2l/home');
-      }
-      break;
-    }
-  }
-
-  function applyCourseHeaderVisibility(navContainer) {
-    if (!navContainer || isOnUforaHome()) return;
-
-    const hiddenSet = new Set(
-      (hiddenCourseHeaderItems || []).map((x) => String(x || '').trim().toLowerCase()).filter(Boolean)
-    );
-    const discovered = [];
-
-    for (const child of Array.from(navContainer.children)) {
-      if (!child.classList?.contains('d2l-navigation-s-item')) continue;
-      // Herstel eerst een eventueel eerder door de gebruiker verborgen item (tenzij door pinning al leeg verborgen)
-      if (child.getAttribute('data-ufora-plus-user-hidden') === '1') {
-        child.style.removeProperty('display');
-        child.removeAttribute('data-ufora-plus-user-hidden');
-      }
-
-      const labelEl =
-        child.querySelector('.d2l-navigation-s-group-text') ||
-        child.querySelector('a.d2l-navigation-s-link') ||
-        child.querySelector('a[href]') ||
-        child.querySelector('button');
-      const label = (labelEl?.textContent || '').replace(/\s+/g, ' ').trim();
-      if (!label) continue;
-
-      discovered.push(label);
-      if (hiddenSet.has(label.toLowerCase())) {
-        child.style.setProperty('display', 'none', 'important');
-        child.setAttribute('data-ufora-plus-user-hidden', '1');
+    const allItems = queryAllDeep(header, '.d2l-navigation-s-item');
+    for (const item of allItems) {
+      if (item.getAttribute(PINNED_ATTR) === '1') continue;
+      if (item.parentElement) {
+        const st = window.getComputedStyle(item.parentElement);
+        const r = item.parentElement.getBoundingClientRect();
+        if (st.display !== 'none' && r.width > 0 && r.height > 0) {
+          return item.parentElement;
+        }
       }
     }
-
-    if (discovered.length > 0) {
-      persistDiscoveredCourseHeaderItems(discovered);
-    }
+    return null;
   }
 
   function renderPinnedItems() {
-    const { uforaGroup, otherGroup } = findNavbarDropdownGroups();
-    if (!uforaGroup && !otherGroup) {
-      // Ook op de Ufora-startpagina (zonder cursus-dropdowns) wel het actieve menu onderstrepen
-      applyActiveHighlight(null, null, null, [], []);
-      return;
-    }
+    // De homepagina-header wordt volledig beheerd door ufora-home.js
+    if (isOnUforaHome()) return;
 
-    const uforaItems = uforaGroup ? extractMenuItemsFromGroup(uforaGroup) : [];
-    const otherItems = otherGroup ? extractMenuItemsFromGroup(otherGroup) : [];
+    ensureNavbarStyles();
+    closeCourseAnderMenu();
 
-    // Sla ontdekte items op zodat alle Ufora-tools & Overige tools zichtbaar worden in de instellingen
-    if (uforaItems.length > 0 || otherItems.length > 0) {
-      persistDiscoveredTools(
-        uforaItems.map((i) => i.text),
-        otherItems.map((i) => i.text)
-      );
-    }
-
-    const anchorGroup = uforaGroup || otherGroup;
-    const navContainer = anchorGroup.parentElement;
+    const navContainer = findCourseNavContainer();
     if (!navContainer) return;
 
-    // Verwijder eerder vastgemaakte items uit de blauwe header voor een schone heropbouw
-    const existingPinned = navContainer.querySelectorAll(`[${PINNED_ATTR}="1"]`);
-    for (const el of existingPinned) el.remove();
+    // 1. Verwijder eerder geïnjecteerde items en herstel originele
+    navContainer.querySelectorAll(`[${PINNED_ATTR}="1"]`).forEach((el) => el.remove());
+    navContainer.querySelectorAll(`[${HIDDEN_ORIG_ATTR}="1"]`).forEach((el) => {
+      el.style.removeProperty('display');
+      el.removeAttribute(HIDDEN_ORIG_ATTR);
+    });
 
-    const effectivePinned = pinNavbarEnabled && Array.isArray(pinnedTools) ? pinnedTools : [];
-    const pinnedSet = new Set(effectivePinned.map((t) => (t || '').trim().toLowerCase()));
+    // 2. Verzamel alle originele directe links én alle dropdown-items (Ufora-tools, Overige tools, ...)
+    const origChildren = Array.from(navContainer.children).filter(
+      (c) => c.getAttribute(PINNED_ATTR) !== '1' && c.classList?.contains('d2l-navigation-s-item')
+    );
 
-    // Herstel eerst alle dropdown-items en groepen zodat we de beschikbare breedte zuiver meten
-    const restoreAllDropdownItems = (groupEl, items) => {
-      if (!groupEl) return;
-      groupEl.style.removeProperty('display');
-      for (const item of items) {
-        if (item.sourceEl) {
-          item.sourceEl.style.removeProperty('display');
-          item.sourceEl.removeAttribute('data-ufora-plus-hidden-in-menu');
+    const allItems = [];
+    const seen = new Set();
+    let templateItem = null;
+
+    const addItem = (text, href, target = '') => {
+      const clean = (text || '').replace(/\s+/g, ' ').trim();
+      if (!clean || !href || href.startsWith('#') || href.startsWith('javascript:')) return;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      allItems.push({ text: clean, href, target });
+    };
+
+    // Voeg 'Home' (vak-homepagina) toe als aparte optie naast 'Ufora'
+    const courseId = getCurrentCourseId();
+    if (courseId) {
+      addItem('Home', `/d2l/home/${courseId}`, '');
+    }
+
+    for (const child of origChildren) {
+      const d2lMenuLinks = queryAllDeep(child, 'd2l-menu-item-link');
+      const hasDropdown =
+        d2lMenuLinks.length > 0 ||
+        Boolean(child.querySelector('d2l-dropdown, d2l-menu, .d2l-navigation-s-group-text'));
+
+      if (hasDropdown) {
+        for (const it of extractMenuItemsFromGroup(child)) {
+          addItem(it.text, it.href, it.target);
+        }
+      } else {
+        const a = child.querySelector('a.d2l-navigation-s-link, a[href]');
+        if (a) {
+          if (!templateItem) templateItem = child;
+          addItem(a.textContent, a.getAttribute('href'), a.getAttribute('target') || '');
         }
       }
-    };
-    restoreAllDropdownItems(uforaGroup, uforaItems);
-    restoreAllDropdownItems(otherGroup, otherItems);
-
-    if (pinnedSet.size === 0) {
-      applyCourseHomeLink(navContainer);
-      applyCourseHeaderVisibility(navContainer);
-      applyActiveHighlight(navContainer, uforaGroup, otherGroup, uforaItems, otherItems);
-      return;
     }
 
-    // Bouw opzoekmap voor alle beschikbare tools op deze cursuspagina
-    const availableByName = new Map();
-    for (const item of [...uforaItems, ...otherItems]) {
-      const key = item.text.toLowerCase();
-      if (!availableByName.has(key)) {
-        availableByName.set(key, item);
-      }
+    if (allItems.length === 0) return;
+
+    persistDiscoveredCourseTools(allItems.map((i) => i.text));
+
+    // Verberg alle originele items (enkel de .d2l-navigation-s-item kinderen)
+    for (const ch of origChildren) {
+      ch.style.setProperty('display', 'none', 'important');
+      ch.setAttribute(HIDDEN_ORIG_ATTR, '1');
     }
 
-    // Zoek een bestaand gewoon navbar-link-item (bv. Inhoud / Agenda / Groepen) als visueel sjabloon
-    let templateItem = null;
-    for (const child of Array.from(navContainer.children)) {
-      if (child.getAttribute(PINNED_ATTR) === '1') continue;
-      if (child === uforaGroup || child === otherGroup) continue;
-      const a = child.querySelector('a.d2l-navigation-s-link, a[href]');
-      const hasDropdown = Boolean(child.querySelector('d2l-dropdown, d2l-menu'));
-      if (a && !hasDropdown) {
-        templateItem = child;
-        break;
-      }
-    }
+    const pinnedSet = new Set(
+      (Array.isArray(pinnedTools) ? pinnedTools : DEFAULT_COURSE_PINNED)
+        .map((x) => String(x || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
 
-    // Bepaal de exacte rechtergrens van de blauwe header zodat niets buiten de pagina kan lopen
+    const wantedPinned = allItems.filter((it) => pinnedSet.has(it.text.toLowerCase()));
+
     const headerEl = document.querySelector('header') || navContainer.parentElement || document.body;
     const headerRect = headerEl.getBoundingClientRect();
     const navRect = navContainer.getBoundingClientRect();
@@ -495,67 +596,61 @@
 
     const isOverflowing = () => {
       if (navContainer.scrollWidth > navContainer.clientWidth + 2) return true;
-      for (const child of Array.from(navContainer.children)) {
-        if (window.getComputedStyle(child).display === 'none') continue;
-        const r = child.getBoundingClientRect();
+      for (const ch of Array.from(navContainer.children)) {
+        if (window.getComputedStyle(ch).display === 'none') continue;
+        const r = ch.getBoundingClientRect();
         if (r.width > 0 && r.right > maxRight) return true;
       }
       return false;
     };
 
-    // Pin items één voor één zolang ze netjes binnen de blauwe balk passen.
-    // Items die niet meer passen blijven gewoon netjes in hun uitklapmenu staan!
     const actuallyPinnedKeys = new Set();
+    const pinnedNodes = [];
+    let matchedDirectActive = false;
 
-    const applyDropdownVisibility = () => {
-      const syncGroup = (groupEl, items) => {
-        if (!groupEl) return;
-        let visibleCount = 0;
-        for (const item of items) {
-          const isPinned = actuallyPinnedKeys.has(item.text.toLowerCase());
-          if (item.sourceEl) {
-            if (isPinned) {
-              item.sourceEl.style.setProperty('display', 'none', 'important');
-              item.sourceEl.setAttribute('data-ufora-plus-hidden-in-menu', '1');
-            } else {
-              item.sourceEl.style.removeProperty('display');
-              item.sourceEl.removeAttribute('data-ufora-plus-hidden-in-menu');
-              visibleCount++;
-            }
-          }
+    for (const item of wantedPinned) {
+      const node = buildPinnedNavItem(item, templateItem);
+      const a = node.querySelector('a') || (node.tagName === 'A' ? node : null);
+      if (a) {
+        a.removeAttribute(ACTIVE_ATTR);
+        if (highlightActiveNav && isUrlActiveForHref(item.href)) {
+          a.setAttribute(ACTIVE_ATTR, '1');
+          matchedDirectActive = true;
         }
-        if (items.length > 0 && visibleCount === 0) {
-          groupEl.style.setProperty('display', 'none', 'important');
-        } else {
-          groupEl.style.removeProperty('display');
-        }
-      };
-      syncGroup(uforaGroup, uforaItems);
-      syncGroup(otherGroup, otherItems);
-    };
-
-    for (const pinnedName of effectivePinned) {
-      const key = (pinnedName || '').trim().toLowerCase();
-      const match = availableByName.get(key);
-      if (!match) continue;
-
-      const el = buildPinnedNavItem(match, templateItem);
-      navContainer.insertBefore(el, anchorGroup);
+      }
+      navContainer.appendChild(node);
+      const key = item.text.toLowerCase();
       actuallyPinnedKeys.add(key);
-      applyDropdownVisibility();
+      pinnedNodes.push({ key, node });
 
       if (isOverflowing()) {
-        // Past niet meer binnen de blauwe balk -> verwijder terug en laat in uitklapmenu staan
-        el.remove();
+        node.remove();
         actuallyPinnedKeys.delete(key);
-        applyDropdownVisibility();
+        pinnedNodes.pop();
         break;
       }
     }
 
-    applyCourseHomeLink(navContainer);
-    applyCourseHeaderVisibility(navContainer);
-    applyActiveHighlight(navContainer, uforaGroup, otherGroup, uforaItems, otherItems);
+    const remaining = allItems.filter((it) => !actuallyPinnedKeys.has(it.text.toLowerCase()));
+    if (remaining.length > 0) {
+      const anderActive = !matchedDirectActive && remaining.some((it) => isUrlActiveForHref(it.href));
+      let anderEl = buildCourseAnderDropdown(remaining, templateItem, anderActive);
+      navContainer.appendChild(anderEl);
+
+      while (pinnedNodes.length > 0 && isOverflowing()) {
+        const last = pinnedNodes.pop();
+        last.node.remove();
+        actuallyPinnedKeys.delete(last.key);
+      }
+
+      const finalRemaining = allItems.filter((it) => !actuallyPinnedKeys.has(it.text.toLowerCase()));
+      if (finalRemaining.length !== remaining.length) {
+        anderEl.remove();
+        const finalAnderActive =
+          !matchedDirectActive && finalRemaining.some((it) => isUrlActiveForHref(it.href));
+        navContainer.appendChild(buildCourseAnderDropdown(finalRemaining, templateItem, finalAnderActive));
+      }
+    }
   }
 
   /* ==========================================================================
@@ -1016,27 +1111,21 @@
     try {
       if (!chrome?.runtime?.id) return;
       chrome.storage.local.get(
-        [
-          'pinnedNavbarTools',
-          'hiddenCourseHeaderItems',
-          'discoveredTools',
-          'discoveredHeaderItems',
-          'settings',
-          'cachedCourses',
-          'coursesCachedAt',
-        ],
+        ['pinnedNavbarTools', 'headerPinVersion', 'discoveredTools', 'settings', 'cachedCourses', 'coursesCachedAt'],
         (data) => {
           if (chrome.runtime.lastError) return;
-          pinnedTools = Array.isArray(data.pinnedNavbarTools) ? data.pinnedNavbarTools : [];
-          hiddenCourseHeaderItems = Array.isArray(data.hiddenCourseHeaderItems)
-            ? data.hiddenCourseHeaderItems
-            : [];
-          cachedDiscovered = data.discoveredTools || { uforaTools: [], otherTools: [] };
-          cachedHeaderItems = data.discoveredHeaderItems || { home: [], course: [] };
-          pinNavbarEnabled = data.settings?.pinNavbarEnabled !== false;
+          pinnedTools =
+            Array.isArray(data.pinnedNavbarTools) && (data.headerPinVersion >= 2 || data.pinnedNavbarTools.length > 0)
+              ? data.pinnedNavbarTools
+              : [...DEFAULT_COURSE_PINNED];
+          cachedDiscovered = data.discoveredTools || {
+            uforaTools: [],
+            otherTools: [],
+            homeTools: [],
+            courseTools: [],
+          };
           highlightActiveNav = data.settings?.highlightActiveNav !== false;
           courseSwitcherEnabled = data.settings?.courseSwitcherEnabled !== false;
-          courseHomeLinkEnabled = data.settings?.courseHomeLinkEnabled !== false;
           cachedCourses = Array.isArray(data.cachedCourses) ? data.cachedCourses : [];
           coursesCachedAt = Number(data.coursesCachedAt) || 0;
 
@@ -1068,13 +1157,7 @@
         if (changes.pinnedNavbarTools) {
           pinnedTools = Array.isArray(changes.pinnedNavbarTools.newValue)
             ? changes.pinnedNavbarTools.newValue
-            : [];
-          shouldRerender = true;
-        }
-        if (changes.hiddenCourseHeaderItems) {
-          hiddenCourseHeaderItems = Array.isArray(changes.hiddenCourseHeaderItems.newValue)
-            ? changes.hiddenCourseHeaderItems.newValue
-            : [];
+            : [...DEFAULT_COURSE_PINNED];
           shouldRerender = true;
         }
         if (changes.cachedCourses?.newValue) {
@@ -1083,10 +1166,8 @@
             : [];
         }
         if (changes.settings?.newValue) {
-          pinNavbarEnabled = changes.settings.newValue.pinNavbarEnabled !== false;
           highlightActiveNav = changes.settings.newValue.highlightActiveNav !== false;
           courseSwitcherEnabled = changes.settings.newValue.courseSwitcherEnabled !== false;
-          courseHomeLinkEnabled = changes.settings.newValue.courseHomeLinkEnabled !== false;
           shouldRerender = true;
         }
         if (shouldRerender) {

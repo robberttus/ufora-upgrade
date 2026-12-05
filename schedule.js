@@ -2,9 +2,8 @@ import { parseIcs, generateDemoEvents } from './lib/ics-parser.js';
 import { getOriginPattern, isKnownHost, normalizeIcalUrl } from './lib/url-utils.js';
 import { hydrateUforaEvents, generateDemoUforaEvents } from './lib/ufora-api.js';
 import {
-  DEFAULT_UFORA_TOOLS,
-  DEFAULT_HOME_HEADER_ITEMS,
-  DEFAULT_COURSE_HEADER_ITEMS,
+  DEFAULT_HOME_ALL_ITEMS,
+  DEFAULT_COURSE_ALL_ITEMS,
   mergeToolLists,
 } from './lib/ufora-tools.js';
 
@@ -155,21 +154,13 @@ const els = {
   settingTheme: document.getElementById('settingTheme'),
   settingHighlightActiveNav: document.getElementById('settingHighlightActiveNav'),
   settingCourseSwitcher: document.getElementById('settingCourseSwitcher'),
-  settingCourseHomeLink: document.getElementById('settingCourseHomeLink'),
   settingHomeSplitTabs: document.getElementById('settingHomeSplitTabs'),
   settingHomeDefaultTab: document.getElementById('settingHomeDefaultTab'),
-  settingHomeMergeDropdowns: document.getElementById('settingHomeMergeDropdowns'),
-  settingHomeHideDropdowns: document.getElementById('settingHomeHideDropdowns'),
   settingHomeFixFooter: document.getElementById('settingHomeFixFooter'),
   settingRenameDownloads: document.getElementById('settingRenameDownloads'),
   settingContentViewMode: document.getElementById('settingContentViewMode'),
-  settingPinNavbarEnabled: document.getElementById('settingPinNavbarEnabled'),
-  settingsToolsContainer: document.getElementById('settingsToolsContainer'),
-  settingsUforaToolsList: document.getElementById('settingsUforaToolsList'),
-  settingsOtherToolsList: document.getElementById('settingsOtherToolsList'),
   settingsHomeToolsList: document.getElementById('settingsHomeToolsList'),
-  settingsHomeHeaderItems: document.getElementById('settingsHomeHeaderItems'),
-  settingsCourseHeaderItems: document.getElementById('settingsCourseHeaderItems'),
+  settingsCourseToolsList: document.getElementById('settingsCourseToolsList'),
   settingsNativeLink: document.getElementById('settingsNativeLink'),
   settingsOpenTabLink: document.getElementById('settingsOpenTabLink'),
 };
@@ -1197,79 +1188,20 @@ function renderToolCheckboxes(container, toolNames, emptyText = '', isHome = fal
   }
 }
 
-function renderHeaderVisibilityCheckboxes(container, names, isHome) {
-  if (!container) return;
-  container.textContent = '';
-  const getHidden = () => (isHome ? appState.hiddenHomeHeaderItems : appState.hiddenCourseHeaderItems);
-  const setHidden = (next) => {
-    if (isHome) appState.hiddenHomeHeaderItems = next;
-    else appState.hiddenCourseHeaderItems = next;
-  };
-  const hiddenSet = new Set(getHidden().map((x) => x.toLowerCase()));
-
-  for (const name of names) {
-    const label = document.createElement('label');
-    label.className = 'tool-check';
-
-    const cb = document.createElement('input');
-    cb.type = 'checkbox';
-    cb.checked = !hiddenSet.has(name.toLowerCase());
-    cb.addEventListener('change', async () => {
-      const key = name.toLowerCase();
-      let list = getHidden();
-      if (cb.checked) {
-        list = list.filter((x) => x.toLowerCase() !== key);
-      } else if (!list.some((x) => x.toLowerCase() === key)) {
-        list = [...list, name];
-      }
-      setHidden(list);
-      await sendMessage({
-        type: 'UPDATE_HIDDEN_HEADER_ITEMS',
-        ...(isHome
-          ? { hiddenHomeHeaderItems: appState.hiddenHomeHeaderItems }
-          : { hiddenCourseHeaderItems: appState.hiddenCourseHeaderItems }),
-      });
-    });
-
-    const span = document.createElement('span');
-    span.textContent = name;
-    span.title = name;
-
-    label.append(cb, span);
-    container.appendChild(label);
-  }
-}
-
 function renderSettingsToolsSection() {
-  const uforaTools = mergeToolLists(
-    DEFAULT_UFORA_TOOLS,
-    appState.discoveredTools?.uforaTools || []
+  const splitOn = appState.settings.homeSplitTabs !== false;
+  const homeDefaults = splitOn ? DEFAULT_HOME_ALL_ITEMS : ['Agenda'];
+  const homeTools = mergeToolLists(homeDefaults, appState.discoveredTools?.homeTools || []).filter((n) =>
+    splitOn ? true : !/^(vakken|aankondigingen)$/i.test(n)
   );
-  const otherTools = mergeToolLists([], appState.discoveredTools?.otherTools || []);
-  const homeTools = mergeToolLists([], appState.discoveredTools?.homeTools || []);
-  const homeHeaderItems = mergeToolLists(
-    DEFAULT_HOME_HEADER_ITEMS,
-    appState.discoveredHeaderItems?.home || []
-  );
-  const courseHeaderItems = mergeToolLists(
-    DEFAULT_COURSE_HEADER_ITEMS,
-    appState.discoveredHeaderItems?.course || []
-  );
+  const courseTools = mergeToolLists(DEFAULT_COURSE_ALL_ITEMS, [
+    ...(appState.discoveredTools?.courseTools || []),
+    ...(appState.discoveredTools?.uforaTools || []),
+    ...(appState.discoveredTools?.otherTools || []),
+  ]);
 
-  renderToolCheckboxes(els.settingsUforaToolsList, uforaTools);
-  renderToolCheckboxes(
-    els.settingsOtherToolsList,
-    otherTools,
-    'Open een vak op Ufora om Overige tools automatisch te laden.'
-  );
-  renderToolCheckboxes(
-    els.settingsHomeToolsList,
-    homeTools,
-    'Open de Ufora-homepagina om items uit Andere automatisch te laden.',
-    true
-  );
-  renderHeaderVisibilityCheckboxes(els.settingsHomeHeaderItems, homeHeaderItems, true);
-  renderHeaderVisibilityCheckboxes(els.settingsCourseHeaderItems, courseHeaderItems, false);
+  renderToolCheckboxes(els.settingsHomeToolsList, homeTools, '', true);
+  renderToolCheckboxes(els.settingsCourseToolsList, courseTools, '', false);
 }
 
 function openSettingsModal() {
@@ -1291,16 +1223,11 @@ function openSettingsModal() {
       : 'light';
   els.settingHighlightActiveNav.checked = appState.settings.highlightActiveNav !== false;
   els.settingCourseSwitcher.checked = appState.settings.courseSwitcherEnabled !== false;
-  els.settingCourseHomeLink.checked = appState.settings.courseHomeLinkEnabled !== false;
   els.settingHomeSplitTabs.checked = appState.settings.homeSplitTabs !== false;
   els.settingHomeDefaultTab.value = appState.settings.homeDefaultTab === 'announcements' ? 'announcements' : 'courses';
-  els.settingHomeMergeDropdowns.checked = appState.settings.homeMergeDropdowns !== false;
-  els.settingHomeHideDropdowns.checked = appState.settings.homeHideDropdowns !== false;
   els.settingHomeFixFooter.checked = appState.settings.homeFixFooter !== false;
   els.settingRenameDownloads.checked = appState.settings.renameDownloads !== false;
   els.settingContentViewMode.value = appState.settings.contentViewMode || 'ufora';
-  els.settingPinNavbarEnabled.checked = appState.settings.pinNavbarEnabled !== false;
-  els.settingsToolsContainer.classList.toggle('is-disabled', !els.settingPinNavbarEnabled.checked);
   renderSettingsToolsSection();
   els.settingsModal.classList.remove('hidden');
   reportEmbeddedHeight();
@@ -1689,16 +1616,9 @@ function bindEvents() {
     });
   });
 
-  els.settingCourseHomeLink.addEventListener('change', async () => {
-    appState.settings.courseHomeLinkEnabled = els.settingCourseHomeLink.checked;
-    await sendMessage({
-      type: 'UPDATE_SETTINGS',
-      settings: { courseHomeLinkEnabled: appState.settings.courseHomeLinkEnabled },
-    });
-  });
-
   els.settingHomeSplitTabs.addEventListener('change', async () => {
     appState.settings.homeSplitTabs = els.settingHomeSplitTabs.checked;
+    renderSettingsToolsSection();
     await sendMessage({
       type: 'UPDATE_SETTINGS',
       settings: { homeSplitTabs: appState.settings.homeSplitTabs },
@@ -1710,22 +1630,6 @@ function bindEvents() {
     await sendMessage({
       type: 'UPDATE_SETTINGS',
       settings: { homeDefaultTab: appState.settings.homeDefaultTab },
-    });
-  });
-
-  els.settingHomeMergeDropdowns.addEventListener('change', async () => {
-    appState.settings.homeMergeDropdowns = els.settingHomeMergeDropdowns.checked;
-    await sendMessage({
-      type: 'UPDATE_SETTINGS',
-      settings: { homeMergeDropdowns: appState.settings.homeMergeDropdowns },
-    });
-  });
-
-  els.settingHomeHideDropdowns.addEventListener('change', async () => {
-    appState.settings.homeHideDropdowns = els.settingHomeHideDropdowns.checked;
-    await sendMessage({
-      type: 'UPDATE_SETTINGS',
-      settings: { homeHideDropdowns: appState.settings.homeHideDropdowns },
     });
   });
 
@@ -1753,15 +1657,6 @@ function bindEvents() {
         contentViewMode: appState.settings.contentViewMode,
         contentViewsEnabled: appState.settings.contentViewMode !== 'ufora',
       },
-    });
-  });
-
-  els.settingPinNavbarEnabled.addEventListener('change', async () => {
-    appState.settings.pinNavbarEnabled = els.settingPinNavbarEnabled.checked;
-    els.settingsToolsContainer.classList.toggle('is-disabled', !appState.settings.pinNavbarEnabled);
-    await sendMessage({
-      type: 'UPDATE_SETTINGS',
-      settings: { pinNavbarEnabled: appState.settings.pinNavbarEnabled },
     });
   });
 

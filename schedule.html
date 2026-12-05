@@ -328,21 +328,8 @@
         <div class="setting-row">
           <div>
             <div class="setting-label-row">
-              <span class="setting-label">Vakken-header: 'Ufora' vervangen door 'Home'</span>
-              <button type="button" class="info-tip" data-tip="Vervangt de link 'Ufora' in de blauwe header van een vak door 'Home', die rechtstreeks naar de homepagina van dat vak gaat." aria-label="Uitleg">i</button>
-            </div>
-          </div>
-          <label class="switch">
-            <input id="settingCourseHomeLink" type="checkbox" checked />
-            <span class="slider"></span>
-          </label>
-        </div>
-
-        <div class="setting-row">
-          <div>
-            <div class="setting-label-row">
               <span class="setting-label">Homepagina: Vakken &amp; Aankondigingen scheiden</span>
-              <button type="button" class="info-tip" data-tip="Scheidt Vakken en Aankondigingen op de homepagina en plaatst ze rechtstreeks in de blauwe headerbalk." aria-label="Uitleg">i</button>
+              <button type="button" class="info-tip" data-tip="Scheidt Vakken en Aankondigingen op de homepagina in twee aparte menu's." aria-label="Uitleg">i</button>
             </div>
           </div>
           <label class="switch">
@@ -367,34 +354,8 @@
         <div class="setting-row">
           <div>
             <div class="setting-label-row">
-              <span class="setting-label">Homepagina: Uitklapmenu's samenvoegen (Andere)</span>
-              <button type="button" class="info-tip" data-tip="Voegt de twee uitklapmenu's (Ufora en UGent) in de blauwe header op de homepagina samen tot één menu 'Andere'. Onder 'Vastmaken aan Ufora-taakbalk' kan je kiezen welke items je vastmaakt aan de header." aria-label="Uitleg">i</button>
-            </div>
-          </div>
-          <label class="switch">
-            <input id="settingHomeMergeDropdowns" type="checkbox" checked />
-            <span class="slider"></span>
-          </label>
-        </div>
-
-        <div class="setting-row">
-          <div>
-            <div class="setting-label-row">
-              <span class="setting-label">Homepagina: Uitklapmenu's verbergen</span>
-              <button type="button" class="info-tip" data-tip="Verwijdert de overbodige uitklapmenu's en pijltjes naast widgettitels op de Ufora-homepagina." aria-label="Uitleg">i</button>
-            </div>
-          </div>
-          <label class="switch">
-            <input id="settingHomeHideDropdowns" type="checkbox" checked />
-            <span class="slider"></span>
-          </label>
-        </div>
-
-        <div class="setting-row">
-          <div>
-            <div class="setting-label-row">
               <span class="setting-label">Homepagina: Footer fixen</span>
-              <button type="button" class="info-tip" data-tip="Zorgt ervoor dat de footer op de Ufora-homepagina altijd netjes onderaan blijft staan zonder verkeerde uitlijning." aria-label="Uitleg">i</button>
+              <button type="button" class="info-tip" data-tip="Vervangt de homepagina-footer en de verticale Wegwijs-balk door 1 nette blauwe footer over de volledige breedte." aria-label="Uitleg">i</button>
             </div>
           </div>
           <label class="switch">
@@ -433,55 +394,17 @@
         <hr class="divider" />
 
         <div class="setting-block">
-          <div class="setting-row">
-            <div class="setting-label-row">
-              <span class="setting-label">Vastmaken aan Ufora-taakbalk</span>
-              <button type="button" class="info-tip" data-tip="Maakt geselecteerde items uit Ufora-tools en Overige tools vast in de blauwe headerbalk en verbergt ze uit het uitklapmenu. Let op: als je te veel items aanvinkt om op de header te passen, komen de overtollige items er niet meer op en blijven ze gewoon in hun uitklapmenu staan." aria-label="Uitleg">i</button>
-            </div>
-            <label class="switch">
-              <input id="settingPinNavbarEnabled" type="checkbox" checked />
-              <span class="slider"></span>
-            </label>
-          </div>
-          <p class="setting-help">Kies apart voor de homepagina en de vakkenpagina welke items je aan de blauwe header wilt vastmaken.</p>
-          <div id="settingsToolsContainer">
-            <details class="manual-details" style="margin-bottom:10px;">
-              <summary>Homepagina</summary>
-              <div class="tools-group" style="margin-top:10px;">
-                <div class="tools-group-title">Andere (Ufora &amp; UGent)</div>
-                <div id="settingsHomeToolsList" class="tools-checkbox-grid"></div>
-              </div>
-            </details>
-            <details class="manual-details">
-              <summary>Vakkenpagina</summary>
-              <div class="tools-group" style="margin-top:10px;">
-                <div class="tools-group-title">Ufora-tools</div>
-                <div id="settingsUforaToolsList" class="tools-checkbox-grid"></div>
-              </div>
-              <div class="tools-group">
-                <div class="tools-group-title">Overige tools</div>
-                <div id="settingsOtherToolsList" class="tools-checkbox-grid"></div>
-              </div>
-            </details>
-          </div>
-        </div>
+          <details class="manual-details" style="margin-bottom:10px;">
+            <summary>Vastmaken aan header homepagina</summary>
+            <p class="setting-help" style="margin-top:8px;">Vink aan wat op de homepagina in de blauwe header staat. Alle overige items (of items die niet passen) komen onder 'Ander'.</p>
+            <div id="settingsHomeToolsList" class="tools-checkbox-grid" style="margin-top:8px;"></div>
+          </details>
 
-        <hr class="divider" />
-
-        <div class="setting-block">
-          <div class="setting-label-row">
-            <span class="setting-label">Zichtbare menu-items in blauwe header</span>
-            <button type="button" class="info-tip" data-tip="Vink aan welke menu-items getoond mogen worden in de blauwe header op de homepagina en bij vakken. Uitgevinkte items worden verborgen." aria-label="Uitleg">i</button>
-          </div>
-          <p class="setting-help">Kies per header welke menu-items zichtbaar zijn (uitgevinkt = verborgen).</p>
-          <div class="tools-group">
-            <div class="tools-group-title">Homepagina-header</div>
-            <div id="settingsHomeHeaderItems" class="tools-checkbox-grid"></div>
-          </div>
-          <div class="tools-group">
-            <div class="tools-group-title">Vakken-header</div>
-            <div id="settingsCourseHeaderItems" class="tools-checkbox-grid"></div>
-          </div>
+          <details class="manual-details">
+            <summary>Vastmaken aan header vakken</summary>
+            <p class="setting-help" style="margin-top:8px;">Vink aan wat bij vakken in de blauwe header staat ('Home' = vak-homepagina, 'Ufora' = algemene startpagina). Alle overige items komen onder 'Ander'.</p>
+            <div id="settingsCourseToolsList" class="tools-checkbox-grid" style="margin-top:8px;"></div>
+          </details>
         </div>
 
         <hr class="divider" />

@@ -8,14 +8,10 @@ const DEFAULT_SETTINGS = {
   showCourseCode: false,
   includeUfora: true,         // Toon ook deadlines & items uit de eigen Ufora-agenda
   highlightActiveNav: true,   // Onderstreep actieve pagina in de blauwe Ufora-header
-  pinNavbarEnabled: true,     // Vastmaken van Ufora-tools / Overige tools aan blauwe header
   courseSwitcherEnabled: true,// Hover op UGent-logo / vaknaam toont snelle vakkenlijst + Home
-  homeSplitTabs: true,        // Scheid Vakken en Aankondigingen in de blauwe header op de homepagina
+  homeSplitTabs: true,        // Scheid Vakken en Aankondigingen op de homepagina
   homeDefaultTab: 'courses',  // 'courses' | 'announcements' (standaard startpagina bij gesplitste homepagina)
-  homeMergeDropdowns: true,   // Voeg de 2 uitklapmenu's (Ufora & UGent) op de homepagina samen tot "Andere"
-  homeHideDropdowns: true,    // Verberg overbodige uitklapmenu's op de homepagina
-  homeFixFooter: true,        // Vervang de homepagina-footer door 1 strakke blauwe footer zonder scrollbar
-  courseHomeLinkEnabled: true,// Vervang 'Ufora' in vak-header door 'Home' (verwijst naar vak-homepagina)
+  homeFixFooter: true,        // Vervang de homepagina-footer + Wegwijs-balk door 1 blauwe footer
   renameDownloads: true,      // Bestanden op Inhoud-pagina downloaden met Ufora-weergavenaam
   contentViewsEnabled: true,  // Extra weergaves (Doorlopend & Bestandsbeheer) op Inhoud-pagina
   contentViewMode: 'ufora',   // 'ufora' | 'continuous' | 'explorer'
@@ -32,10 +28,8 @@ const STORAGE_KEYS = [
   'settings',
   'pinnedNavbarTools',
   'pinnedHomeTools',
-  'hiddenHomeHeaderItems',
-  'hiddenCourseHeaderItems',
+  'headerPinVersion',
   'discoveredTools',
-  'discoveredHeaderItems',
   'topicDownloadNames',
 ];
 
@@ -231,12 +225,15 @@ async function getState() {
     uforaCachedAt: data.uforaCachedAt || null,
     demoMode: Boolean(data.demoMode),
     settings: { ...DEFAULT_SETTINGS, ...(data.settings || {}) },
-    pinnedNavbarTools: Array.isArray(data.pinnedNavbarTools) ? data.pinnedNavbarTools : [],
-    pinnedHomeTools: Array.isArray(data.pinnedHomeTools) ? data.pinnedHomeTools : [],
-    hiddenHomeHeaderItems: Array.isArray(data.hiddenHomeHeaderItems) ? data.hiddenHomeHeaderItems : [],
-    hiddenCourseHeaderItems: Array.isArray(data.hiddenCourseHeaderItems) ? data.hiddenCourseHeaderItems : [],
-    discoveredTools: data.discoveredTools || { uforaTools: [], otherTools: [], homeTools: [] },
-    discoveredHeaderItems: data.discoveredHeaderItems || { home: [], course: [] },
+    pinnedNavbarTools:
+      Array.isArray(data.pinnedNavbarTools) && (data.headerPinVersion >= 2 || data.pinnedNavbarTools.length > 0)
+        ? data.pinnedNavbarTools
+        : ['Home', 'Inhoud', 'Agenda', 'Aankondigingen', 'Groepen'],
+    pinnedHomeTools:
+      Array.isArray(data.pinnedHomeTools) && (data.headerPinVersion >= 2 || data.pinnedHomeTools.length > 0)
+        ? data.pinnedHomeTools
+        : ['Vakken', 'Aankondigingen', 'Agenda'],
+    discoveredTools: data.discoveredTools || { uforaTools: [], otherTools: [], homeTools: [], courseTools: [] },
   };
 }
 
@@ -599,7 +596,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           const list = Array.isArray(message.pinnedNavbarTools)
             ? [...new Set(message.pinnedNavbarTools.map((t) => String(t).trim()).filter(Boolean))]
             : [];
-          await chrome.storage.local.set({ pinnedNavbarTools: list });
+          await chrome.storage.local.set({ pinnedNavbarTools: list, headerPinVersion: 2 });
           sendResponse({ ok: true, pinnedNavbarTools: list });
           break;
         }
@@ -608,7 +605,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           const list = Array.isArray(message.pinnedHomeTools)
             ? [...new Set(message.pinnedHomeTools.map((t) => String(t).trim()).filter(Boolean))]
             : [];
-          await chrome.storage.local.set({ pinnedHomeTools: list });
+          await chrome.storage.local.set({ pinnedHomeTools: list, headerPinVersion: 2 });
           sendResponse({ ok: true, pinnedHomeTools: list });
           break;
         }

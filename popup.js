@@ -1,9 +1,8 @@
 import { parseIcs, generateDemoEvents } from './lib/ics-parser.js';
 import { hydrateUforaEvents, generateDemoUforaEvents } from './lib/ufora-api.js';
 import {
-  DEFAULT_UFORA_TOOLS,
-  DEFAULT_HOME_HEADER_ITEMS,
-  DEFAULT_COURSE_HEADER_ITEMS,
+  DEFAULT_HOME_ALL_ITEMS,
+  DEFAULT_COURSE_ALL_ITEMS,
   mergeToolLists,
 } from './lib/ufora-tools.js';
 
@@ -24,28 +23,19 @@ const openScheduleBtn = document.getElementById('openScheduleBtn');
 const enabledToggle = document.getElementById('enabledToggle');
 const highlightNavToggle = document.getElementById('highlightNavToggle');
 const courseSwitcherToggle = document.getElementById('courseSwitcherToggle');
-const courseHomeLinkToggle = document.getElementById('courseHomeLinkToggle');
 const homeSplitTabsToggle = document.getElementById('homeSplitTabsToggle');
 const homeDefaultTabSelect = document.getElementById('homeDefaultTabSelect');
-const homeMergeDropdownsToggle = document.getElementById('homeMergeDropdownsToggle');
-const homeHideDropdownsToggle = document.getElementById('homeHideDropdownsToggle');
 const homeFixFooterToggle = document.getElementById('homeFixFooterToggle');
 const renameDownloadsToggle = document.getElementById('renameDownloadsToggle');
 const contentViewModeSelect = document.getElementById('contentViewModeSelect');
-const pinNavbarToggle = document.getElementById('pinNavbarToggle');
-const popupToolsWrap = document.getElementById('popupToolsWrap');
-const pinnedCountBadge = document.getElementById('pinnedCountBadge');
-const popupUforaTools = document.getElementById('popupUforaTools');
-const popupOtherTools = document.getElementById('popupOtherTools');
+const pinnedHomeCountBadge = document.getElementById('pinnedHomeCountBadge');
+const pinnedCourseCountBadge = document.getElementById('pinnedCourseCountBadge');
 const popupHomeTools = document.getElementById('popupHomeTools');
-const hiddenHeaderCountBadge = document.getElementById('hiddenHeaderCountBadge');
-const popupHomeHeaderItems = document.getElementById('popupHomeHeaderItems');
-const popupCourseHeaderItems = document.getElementById('popupCourseHeaderItems');
+const popupCourseTools = document.getElementById('popupCourseTools');
 
 let currentPinnedTools = [];
 let currentPinnedHomeTools = [];
-let currentHiddenHomeHeader = [];
-let currentHiddenCourseHeader = [];
+let currentDiscovered = { uforaTools: [], otherTools: [], homeTools: [], courseTools: [] };
 
 function formatTime(d) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -133,57 +123,31 @@ function renderNextEvent(timedEvents, uforaEvents) {
 }
 
 function updatePinnedCount() {
-  if (!pinnedCountBadge) return;
-  const n = currentPinnedTools.length + currentPinnedHomeTools.length;
-  pinnedCountBadge.textContent = n > 0 ? `${n} vastgemaakt ▾` : 'Kies ▾';
-}
-
-function updateHiddenHeaderCount() {
-  if (!hiddenHeaderCountBadge) return;
-  const n = currentHiddenHomeHeader.length + currentHiddenCourseHeader.length;
-  hiddenHeaderCountBadge.textContent = n > 0 ? `${n} verborgen ▾` : 'Alles zichtbaar ▾';
-}
-
-function renderPopupHeaderVisibilityList(container, names, isHome) {
-  if (!container) return;
-  container.textContent = '';
-  const getHidden = () => (isHome ? currentHiddenHomeHeader : currentHiddenCourseHeader);
-  const setHidden = (next) => {
-    if (isHome) currentHiddenHomeHeader = next;
-    else currentHiddenCourseHeader = next;
-  };
-  const hiddenSet = new Set(getHidden().map((x) => x.toLowerCase()));
-
-  for (const name of names) {
-    const lbl = document.createElement('label');
-    lbl.className = 'popup-tool-check';
-    const cb = document.createElement('input');
-    cb.type = 'checkbox';
-    // Aangevinkt = getoond, uitgevinkt = verborgen
-    cb.checked = !hiddenSet.has(name.toLowerCase());
-    cb.addEventListener('change', () => {
-      const key = name.toLowerCase();
-      let list = getHidden();
-      if (cb.checked) {
-        list = list.filter((x) => x.toLowerCase() !== key);
-      } else if (!list.some((x) => x.toLowerCase() === key)) {
-        list = [...list, name];
-      }
-      setHidden(list);
-      updateHiddenHeaderCount();
-      chrome.runtime.sendMessage({
-        type: 'UPDATE_HIDDEN_HEADER_ITEMS',
-        ...(isHome
-          ? { hiddenHomeHeaderItems: currentHiddenHomeHeader }
-          : { hiddenCourseHeaderItems: currentHiddenCourseHeader }),
-      });
-    });
-    const sp = document.createElement('span');
-    sp.textContent = name;
-    sp.title = name;
-    lbl.append(cb, sp);
-    container.appendChild(lbl);
+  if (pinnedHomeCountBadge) {
+    pinnedHomeCountBadge.textContent = `${currentPinnedHomeTools.length} vast ▾`;
   }
+  if (pinnedCourseCountBadge) {
+    pinnedCourseCountBadge.textContent = `${currentPinnedTools.length} vast ▾`;
+  }
+}
+
+function renderAllPopupPinLists() {
+  const splitOn = homeSplitTabsToggle.checked;
+  const homeDefaults = splitOn ? DEFAULT_HOME_ALL_ITEMS : ['Agenda'];
+  const homeNames = mergeToolLists(homeDefaults, currentDiscovered.homeTools || []).filter((n) =>
+    splitOn ? true : !/^(vakken|aankondigingen)$/i.test(n)
+  );
+  const courseNames = mergeToolLists(
+    DEFAULT_COURSE_ALL_ITEMS,
+    [
+      ...(currentDiscovered.courseTools || []),
+      ...(currentDiscovered.uforaTools || []),
+      ...(currentDiscovered.otherTools || []),
+    ]
+  );
+  updatePinnedCount();
+  renderPopupToolList(popupHomeTools, homeNames, '', true);
+  renderPopupToolList(popupCourseTools, courseNames, '', false);
 }
 
 function renderPopupToolList(container, names, emptyText = '', isHome = false) {
@@ -255,52 +219,22 @@ async function init() {
     enabledToggle.checked = state.enabled !== false;
     highlightNavToggle.checked = state.settings?.highlightActiveNav !== false;
     courseSwitcherToggle.checked = state.settings?.courseSwitcherEnabled !== false;
-    courseHomeLinkToggle.checked = state.settings?.courseHomeLinkEnabled !== false;
     homeSplitTabsToggle.checked = state.settings?.homeSplitTabs !== false;
     homeDefaultTabSelect.value = state.settings?.homeDefaultTab === 'announcements' ? 'announcements' : 'courses';
-    homeMergeDropdownsToggle.checked = state.settings?.homeMergeDropdowns !== false;
-    homeHideDropdownsToggle.checked = state.settings?.homeHideDropdowns !== false;
     homeFixFooterToggle.checked = state.settings?.homeFixFooter !== false;
     renameDownloadsToggle.checked = state.settings?.renameDownloads !== false;
     contentViewModeSelect.value = state.settings?.contentViewMode || 'ufora';
-    pinNavbarToggle.checked = state.settings?.pinNavbarEnabled !== false;
-    popupToolsWrap.classList.toggle('is-disabled', !pinNavbarToggle.checked);
     const includeUfora = state.settings?.includeUfora !== false;
 
     currentPinnedTools = Array.isArray(state.pinnedNavbarTools) ? state.pinnedNavbarTools : [];
     currentPinnedHomeTools = Array.isArray(state.pinnedHomeTools) ? state.pinnedHomeTools : [];
-    currentHiddenHomeHeader = Array.isArray(state.hiddenHomeHeaderItems)
-      ? state.hiddenHomeHeaderItems
-      : [];
-    currentHiddenCourseHeader = Array.isArray(state.hiddenCourseHeaderItems)
-      ? state.hiddenCourseHeaderItems
-      : [];
-    const disc = state.discoveredTools || { uforaTools: [], otherTools: [], homeTools: [] };
-    const discHdr = state.discoveredHeaderItems || { home: [], course: [] };
-    updatePinnedCount();
-    updateHiddenHeaderCount();
-    renderPopupToolList(popupUforaTools, mergeToolLists(DEFAULT_UFORA_TOOLS, disc.uforaTools || []));
-    renderPopupToolList(
-      popupOtherTools,
-      mergeToolLists([], disc.otherTools || []),
-      'Open een vak op Ufora om Overige tools te laden.'
-    );
-    renderPopupToolList(
-      popupHomeTools,
-      mergeToolLists([], disc.homeTools || []),
-      'Open de Ufora-homepagina om items uit Andere te laden.',
-      true
-    );
-    renderPopupHeaderVisibilityList(
-      popupHomeHeaderItems,
-      mergeToolLists(DEFAULT_HOME_HEADER_ITEMS, discHdr.home || []),
-      true
-    );
-    renderPopupHeaderVisibilityList(
-      popupCourseHeaderItems,
-      mergeToolLists(DEFAULT_COURSE_HEADER_ITEMS, discHdr.course || []),
-      false
-    );
+    currentDiscovered = state.discoveredTools || {
+      uforaTools: [],
+      otherTools: [],
+      homeTools: [],
+      courseTools: [],
+    };
+    renderAllPopupPinLists();
 
     if (state.icalUrl) {
       statusBadge.textContent = 'Gekoppeld';
@@ -366,14 +300,8 @@ courseSwitcherToggle.addEventListener('change', () => {
   });
 });
 
-courseHomeLinkToggle.addEventListener('change', () => {
-  chrome.runtime.sendMessage({
-    type: 'UPDATE_SETTINGS',
-    settings: { courseHomeLinkEnabled: courseHomeLinkToggle.checked },
-  });
-});
-
 homeSplitTabsToggle.addEventListener('change', () => {
+  renderAllPopupPinLists();
   chrome.runtime.sendMessage({
     type: 'UPDATE_SETTINGS',
     settings: { homeSplitTabs: homeSplitTabsToggle.checked },
@@ -384,20 +312,6 @@ homeDefaultTabSelect.addEventListener('change', () => {
   chrome.runtime.sendMessage({
     type: 'UPDATE_SETTINGS',
     settings: { homeDefaultTab: homeDefaultTabSelect.value },
-  });
-});
-
-homeMergeDropdownsToggle.addEventListener('change', () => {
-  chrome.runtime.sendMessage({
-    type: 'UPDATE_SETTINGS',
-    settings: { homeMergeDropdowns: homeMergeDropdownsToggle.checked },
-  });
-});
-
-homeHideDropdownsToggle.addEventListener('change', () => {
-  chrome.runtime.sendMessage({
-    type: 'UPDATE_SETTINGS',
-    settings: { homeHideDropdowns: homeHideDropdownsToggle.checked },
   });
 });
 
@@ -423,14 +337,6 @@ contentViewModeSelect.addEventListener('change', () => {
       contentViewMode: mode,
       contentViewsEnabled: mode !== 'ufora',
     },
-  });
-});
-
-pinNavbarToggle.addEventListener('change', () => {
-  popupToolsWrap.classList.toggle('is-disabled', !pinNavbarToggle.checked);
-  chrome.runtime.sendMessage({
-    type: 'UPDATE_SETTINGS',
-    settings: { pinNavbarEnabled: pinNavbarToggle.checked },
   });
 });
 
