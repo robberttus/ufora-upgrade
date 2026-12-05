@@ -29,6 +29,14 @@
     const style = document.createElement('style');
     style.id = STYLE_ID;
     style.textContent = `
+      header .d2l-navigation-s-main-wrapper,
+      header .d2l-navigation-s-main,
+      header [data-ufora-plus-nav-container="1"] {
+        opacity: 1 !important;
+        visibility: visible !important;
+        transition: none !important;
+      }
+
       .up-nav-item {
         display: inline-flex !important;
         align-items: center !important;
@@ -525,6 +533,17 @@
 
     const navContainer = findCourseNavContainer();
     if (!navContainer) return;
+
+    // Voorkom dat Brightspace's eigen overflow-script een parent op opacity: 0 (vervagen) zet
+    let anc = navContainer;
+    while (anc && anc !== document.body) {
+      anc.setAttribute('data-ufora-plus-nav-container', '1');
+      anc.style.setProperty('opacity', '1', 'important');
+      anc.style.setProperty('visibility', 'visible', 'important');
+      anc.style.setProperty('transition', 'none', 'important');
+      if (anc.tagName === 'HEADER') break;
+      anc = anc.parentElement || (anc.getRootNode?.() instanceof ShadowRoot ? anc.getRootNode().host : null);
+    }
 
     // 1. Verwijder eerder geïnjecteerde items en herstel originele
     navContainer.querySelectorAll(`[${PINNED_ATTR}="1"]`).forEach((el) => el.remove());
