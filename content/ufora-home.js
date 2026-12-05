@@ -92,12 +92,25 @@
     return (heading?.textContent || '').replace(/\s+/g, ' ').trim();
   }
 
+  const FALLBACK_QUICK_LINKS = [
+    { text: 'Wegwijs voor studenten', href: 'https://www.ugent.be/student/nl', target: '_blank' },
+    { text: 'Onderwijstools en lesopnames', href: 'https://www.ugent.be/student/nl/administratie/ufora', target: '_blank' },
+    { text: 'Ufora info', href: 'https://www.ugent.be/student/nl/administratie/ufora', target: '_blank' },
+    { text: 'Inschrijven in cursus', href: '/d2l/le/discovery/view/home', target: '' },
+    { text: 'Uitschrijven uit cursus', href: '/d2l/le/discovery/view/home', target: '' },
+    { text: 'Archief Ufora-aankondigingen', href: '/d2l/lms/news/main.d2l?ou=6606', target: '' },
+  ];
+
   function getDeepTextAndAnchors(root) {
     let text = (root?.textContent || '').trim();
     const anchors = queryAllDeep(root, 'a[href]');
 
     const iframes = queryAllDeep(root, 'iframe');
     for (const ifr of iframes) {
+      if (!ifr.dataset.uforaPlusLoadBound) {
+        ifr.dataset.uforaPlusLoadBound = '1';
+        ifr.addEventListener('load', () => scheduleApply());
+      }
       try {
         const doc = ifr.contentDocument;
         if (!doc?.body) continue;
@@ -105,7 +118,7 @@
         const ifrAnchors = queryAllDeep(doc.body, 'a[href]');
         for (const a of ifrAnchors) anchors.push(a);
       } catch {
-        // Cross-origin iframe
+        // Cross-origin of sandboxed iframe
       }
     }
     return { text: text.toLowerCase(), anchors };
@@ -204,6 +217,33 @@
         if (card && card !== homepage && card !== coursesWidget && card !== announcementsWidget) {
           linksWidget = card;
           linksAnchors = getDeepTextAndAnchors(card).anchors;
+        }
+      }
+    }
+
+    // Structurele fallback: als de Wegwijs-kaart een sandboxed/trage iframe is in de rechterkolom onder Aankondigingen
+    if (!linksWidget && announcementsWidget) {
+      const annCol = findColumnWrapper(announcementsWidget, homepage);
+      if (annCol) {
+        const colWidgets = Array.from(annCol.querySelectorAll('.d2l-widget'));
+        for (const cw of colWidgets) {
+          if (cw === announcementsWidget || cw === coursesWidget || footerBlocks.includes(cw)) continue;
+          linksWidget = cw;
+          linksAnchors = getDeepTextAndAnchors(cw).anchors;
+          break;
+        }
+      }
+    }
+
+    // Extra fallback: enige overige hoofdwigdet zonder koptekst (typisch de Wegwijs-zijbalk)
+    if (!linksWidget && coursesWidget && announcementsWidget) {
+      for (const w of widgets) {
+        if (w === coursesWidget || w === announcementsWidget || footerBlocks.includes(w)) continue;
+        const heading = getWidgetHeadingText(w);
+        if (!heading) {
+          linksWidget = w;
+          linksAnchors = getDeepTextAndAnchors(w).anchors;
+          break;
         }
       }
     }
@@ -861,8 +901,9 @@
   function applyFooterFix(homepage, linksWidget, linksAnchors, footerBlocks) {
     const existingStyle = document.getElementById(STYLE_FOOTER_ID);
     const existingBlueFooter = document.getElementById(BLUE_FOOTER_ID);
+    const shouldMoveQuickLinks = Boolean(settings.homeSplitTabs);
 
-    if (!settings.homeFixFooter) {
+    if (!settings.homeFixFooter && !shouldMoveQuickLinks) {
       if (existingStyle) existingStyle.remove();
       if (existingBlueFooter) existingBlueFooter.remove();
       document.querySelectorAll('[data-ufora-plus-footer-hidden="1"]').forEach((el) => {
@@ -873,10 +914,15 @@
     }
 
     const links = extractFooterLinks(footerBlocks);
-    const quickLinks = extractQuickLinksWidget(linksWidget, linksAnchors);
+    let quickLinks = shouldMoveQuickLinks ? extractQuickLinksWidget(linksWidget, linksAnchors) : [];
+    if (shouldMoveQuickLinks && quickLinks.length === 0 && linksWidget) {
+      quickLinks = FALLBACK_QUICK_LINKS;
+    }
 
-    const blocksToHide = [...(footerBlocks || [])];
-    if (linksWidget) blocksToHide.push(linksWidget);
+    const blocksToHide = settings.homeFixFooter ? [...(footerBlocks || [])] : [];
+    if (shouldMoveQuickLinks && linksWidget) {
+      blocksToHide.push(linksWidget);
+    }
 
     for (const block of blocksToHide) {
       block.style.setProperty('display', 'none', 'important');
@@ -920,7 +966,7 @@
           background: #1e64c8 !important;
           color: #ffffff !important;
           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-          padding: 18px 32px !important;
+          padding: 22px 32px !important;
           overflow: hidden !important;
         }
 
@@ -929,17 +975,18 @@
           margin: 0 auto;
           display: flex;
           flex-direction: column;
-          gap: 14px;
+          gap: 16px;
         }
 
         #${BLUE_FOOTER_ID} .up-ft-quicklinks {
           display: flex;
           flex-wrap: wrap;
           align-items: center;
-          gap: 8px 22px;
-          padding-bottom: 12px;
+          justify-content: space-between;
+          gap: 10px 24px;
+          padding-bottom: 14px;
           border-bottom: 1px solid rgba(255, 255, 255, 0.22);
-          font-size: 13px;
+          font-size: 13.5px;
         }
 
         #${BLUE_FOOTER_ID} .up-ft-quicklinks a {
