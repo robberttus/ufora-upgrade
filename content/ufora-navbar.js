@@ -29,7 +29,35 @@
     const style = document.createElement('style');
     style.id = STYLE_ID;
     style.textContent = `
+      .up-nav-item {
+        display: inline-flex !important;
+        align-items: center !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        margin-right: 24px !important;
+        flex-shrink: 0 !important;
+      }
+
+      .up-nav-link {
+        color: #ffffff !important;
+        text-decoration: none !important;
+        font-family: inherit !important;
+        font-size: 0.95rem !important;
+        font-weight: 400 !important;
+        line-height: 1.4 !important;
+        padding: 4px 0 !important;
+        white-space: nowrap !important;
+        cursor: pointer !important;
+      }
+
+      .up-nav-link:hover {
+        color: #ffffff !important;
+        text-decoration: underline !important;
+        text-underline-offset: 6px !important;
+      }
+
       [${ACTIVE_ATTR}="1"] {
+        color: #ffffff !important;
         text-decoration: underline !important;
         text-underline-offset: 6px !important;
         text-decoration-thickness: 2px !important;
@@ -345,46 +373,24 @@
     }
   }
 
-  function buildPinnedNavItem(item, templateItem) {
-    if (templateItem) {
-      const clone = templateItem.cloneNode(true);
-      clone.setAttribute(PINNED_ATTR, '1');
-      clone.removeAttribute('id');
-      clone.removeAttribute(HIDDEN_ORIG_ATTR);
-      clone.style.removeProperty('display');
-
-      const anchor = clone.querySelector('a') || (clone.tagName === 'A' ? clone : null);
-      if (anchor) {
-        anchor.href = item.href;
-        if (item.target) {
-          anchor.target = item.target;
-          if (item.target === '_blank') anchor.rel = 'noopener noreferrer';
-        } else {
-          anchor.removeAttribute('target');
-        }
-        anchor.textContent = item.text;
-        anchor.title = item.text;
-        return clone;
-      }
-    }
-
-    // Fallback: native-look Brightspace navbar item
+  function buildPinnedNavItem(item) {
     const wrapper = document.createElement('div');
-    wrapper.className = 'd2l-navigation-s-item';
+    wrapper.className = 'up-nav-item';
     wrapper.setAttribute(PINNED_ATTR, '1');
-    wrapper.style.cssText = 'display:inline-flex;align-items:center;';
+    wrapper.style.cssText =
+      'display:inline-flex!important;align-items:center!important;visibility:visible!important;opacity:1!important;margin-right:24px!important;flex-shrink:0!important;';
 
     const link = document.createElement('a');
-    link.className = 'd2l-navigation-s-link';
+    link.className = 'up-nav-link';
     link.href = item.href;
     link.textContent = item.text;
     link.title = item.text;
+    link.style.cssText =
+      'color:#ffffff!important;text-decoration:none;font-size:0.95rem!important;font-weight:400;line-height:1.4!important;padding:4px 0!important;white-space:nowrap!important;cursor:pointer!important;';
     if (item.target) {
       link.target = item.target;
       if (item.target === '_blank') link.rel = 'noopener noreferrer';
     }
-    link.style.cssText =
-      'color:#ffffff;text-decoration:none;font-size:0.95rem;font-weight:400;padding:0 2px;white-space:nowrap;';
     wrapper.appendChild(link);
     return wrapper;
   }
@@ -397,16 +403,18 @@
     });
   }
 
-  function buildCourseAnderDropdown(remainingItems, templateItem, isActive) {
+  function buildCourseAnderDropdown(remainingItems, isActive) {
     const wrapper = document.createElement('div');
-    wrapper.className = templateItem ? templateItem.className : 'd2l-navigation-s-item';
+    wrapper.className = 'up-nav-item';
     wrapper.setAttribute(PINNED_ATTR, '1');
-    wrapper.style.display = 'inline-flex';
-    wrapper.style.alignItems = 'center';
+    wrapper.style.cssText =
+      'display:inline-flex!important;align-items:center!important;visibility:visible!important;opacity:1!important;margin-right:24px!important;flex-shrink:0!important;';
 
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'up-course-ander-btn';
+    btn.style.cssText =
+      'display:inline-flex!important;align-items:center!important;gap:5px!important;background:transparent!important;border:none!important;color:#ffffff!important;font-family:inherit!important;font-size:0.95rem!important;font-weight:400;padding:4px 0!important;cursor:pointer!important;white-space:nowrap!important;';
     btn.setAttribute('aria-haspopup', 'menu');
     btn.setAttribute('aria-expanded', 'false');
     if (isActive && highlightActiveNav) {
@@ -572,11 +580,16 @@
 
     persistDiscoveredCourseTools(allItems.map((i) => i.text));
 
-    // Verberg alle originele items (enkel de .d2l-navigation-s-item kinderen)
+    // Verberg alle originele items (incl. Brightspace's eigen .d2l-navigation-s-more)
+    const insertAnchor = origChildren[0] || navContainer.firstChild;
     for (const ch of origChildren) {
       ch.style.setProperty('display', 'none', 'important');
       ch.setAttribute(HIDDEN_ORIG_ATTR, '1');
     }
+    navContainer.querySelectorAll('.d2l-navigation-s-more').forEach((m) => {
+      m.style.setProperty('display', 'none', 'important');
+      m.setAttribute(HIDDEN_ORIG_ATTR, '1');
+    });
 
     const pinnedSet = new Set(
       (Array.isArray(pinnedTools) ? pinnedTools : DEFAULT_COURSE_PINNED)
@@ -611,7 +624,7 @@
     let matchedDirectActive = false;
 
     for (const item of wantedPinned) {
-      const node = buildPinnedNavItem(item, templateItem);
+      const node = buildPinnedNavItem(item);
       const a = node.querySelector('a') || (node.tagName === 'A' ? node : null);
       if (a) {
         a.removeAttribute(ACTIVE_ATTR);
@@ -620,7 +633,7 @@
           matchedDirectActive = true;
         }
       }
-      navContainer.appendChild(node);
+      navContainer.insertBefore(node, insertAnchor);
       const key = item.text.toLowerCase();
       actuallyPinnedKeys.add(key);
       pinnedNodes.push({ key, node });
@@ -636,8 +649,8 @@
     const remaining = allItems.filter((it) => !actuallyPinnedKeys.has(it.text.toLowerCase()));
     if (remaining.length > 0) {
       const anderActive = !matchedDirectActive && remaining.some((it) => isUrlActiveForHref(it.href));
-      let anderEl = buildCourseAnderDropdown(remaining, templateItem, anderActive);
-      navContainer.appendChild(anderEl);
+      let anderEl = buildCourseAnderDropdown(remaining, anderActive);
+      navContainer.insertBefore(anderEl, insertAnchor);
 
       while (pinnedNodes.length > 0 && isOverflowing()) {
         const last = pinnedNodes.pop();
@@ -650,7 +663,7 @@
         anderEl.remove();
         const finalAnderActive =
           !matchedDirectActive && finalRemaining.some((it) => isUrlActiveForHref(it.href));
-        navContainer.appendChild(buildCourseAnderDropdown(finalRemaining, templateItem, finalAnderActive));
+        navContainer.insertBefore(buildCourseAnderDropdown(finalRemaining, finalAnderActive), insertAnchor);
       }
     }
   }

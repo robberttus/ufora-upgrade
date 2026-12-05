@@ -237,7 +237,35 @@
       const style = document.createElement('style');
       style.id = STYLE_HOME_ID;
       style.textContent = `
+        .up-nav-item {
+          display: inline-flex !important;
+          align-items: center !important;
+          visibility: visible !important;
+          opacity: 1 !important;
+          margin-right: 24px !important;
+          flex-shrink: 0 !important;
+        }
+
+        .up-nav-link {
+          color: #ffffff !important;
+          text-decoration: none !important;
+          font-family: inherit !important;
+          font-size: 0.95rem !important;
+          font-weight: 400 !important;
+          line-height: 1.4 !important;
+          padding: 4px 0 !important;
+          white-space: nowrap !important;
+          cursor: pointer !important;
+        }
+
+        .up-nav-link:hover {
+          color: #ffffff !important;
+          text-decoration: underline !important;
+          text-underline-offset: 6px !important;
+        }
+
         [${HOME_ACTIVE_ATTR}="1"] {
+          color: #ffffff !important;
           text-decoration: underline !important;
           text-underline-offset: 6px !important;
           text-decoration-thickness: 2px !important;
@@ -438,56 +466,24 @@
     }
   }
 
-  function buildNavLinkItem(item, templateItem) {
-    if (templateItem) {
-      const clone = templateItem.cloneNode(true);
-      clone.setAttribute(HOME_NAV_ATTR, '1');
-      clone.removeAttribute('id');
-      clone.removeAttribute(HOME_HIDDEN_ORIG_ATTR);
-      clone.style.removeProperty('display');
-      const anchor = clone.querySelector('a') || (clone.tagName === 'A' ? clone : null);
-      if (anchor) {
-        anchor.removeAttribute('data-ufora-plus-active');
-        anchor.removeAttribute(HOME_ACTIVE_ATTR);
-        anchor.href = item.href || '#';
-        if (item.target) {
-          anchor.target = item.target;
-          if (item.target === '_blank') anchor.rel = 'noopener noreferrer';
-        } else {
-          anchor.removeAttribute('target');
-          anchor.removeAttribute('rel');
-        }
-        anchor.textContent = item.text;
-        anchor.title = item.text;
-        if (item.onClick) {
-          anchor.addEventListener('click', (e) => {
-            e.preventDefault();
-            item.onClick();
-          });
-        }
-        if (item.isActive && settings.highlightActiveNav) {
-          anchor.setAttribute(HOME_ACTIVE_ATTR, '1');
-        }
-        return clone;
-      }
-    }
-
+  function buildNavLinkItem(item) {
     const wrapper = document.createElement('div');
-    wrapper.className = 'd2l-navigation-s-item';
+    wrapper.className = 'up-nav-item';
     wrapper.setAttribute(HOME_NAV_ATTR, '1');
-    wrapper.style.cssText = 'display:inline-flex;align-items:center;';
+    wrapper.style.cssText =
+      'display:inline-flex!important;align-items:center!important;visibility:visible!important;opacity:1!important;margin-right:24px!important;flex-shrink:0!important;';
 
     const link = document.createElement('a');
-    link.className = 'd2l-navigation-s-link';
+    link.className = 'up-nav-link';
     link.href = item.href || '#';
     link.textContent = item.text;
     link.title = item.text;
+    link.style.cssText =
+      'color:#ffffff!important;text-decoration:none;font-size:0.95rem!important;font-weight:400;line-height:1.4!important;padding:4px 0!important;white-space:nowrap!important;cursor:pointer!important;';
     if (item.target) {
       link.target = item.target;
       if (item.target === '_blank') link.rel = 'noopener noreferrer';
     }
-    link.style.cssText =
-      'color:#ffffff;text-decoration:none;font-size:0.95rem;font-weight:400;padding:0 2px;white-space:nowrap;';
     if (item.onClick) {
       link.addEventListener('click', (e) => {
         e.preventDefault();
@@ -509,16 +505,18 @@
     });
   }
 
-  function buildAnderDropdownItem(remainingItems, templateItem) {
+  function buildAnderDropdownItem(remainingItems) {
     const wrapper = document.createElement('div');
-    wrapper.className = templateItem ? templateItem.className : 'd2l-navigation-s-item';
+    wrapper.className = 'up-nav-item';
     wrapper.setAttribute(HOME_NAV_ATTR, '1');
-    wrapper.style.display = 'inline-flex';
-    wrapper.style.alignItems = 'center';
+    wrapper.style.cssText =
+      'display:inline-flex!important;align-items:center!important;visibility:visible!important;opacity:1!important;margin-right:24px!important;flex-shrink:0!important;';
 
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'up-ander-btn';
+    btn.style.cssText =
+      'display:inline-flex!important;align-items:center!important;gap:5px!important;background:transparent!important;border:none!important;color:#ffffff!important;font-family:inherit!important;font-size:0.95rem!important;font-weight:400;padding:4px 0!important;cursor:pointer!important;white-space:nowrap!important;';
     btn.setAttribute('aria-haspopup', 'menu');
     btn.setAttribute('aria-expanded', 'false');
     btn.innerHTML =
@@ -636,11 +634,16 @@
 
     persistDiscoveredHomeTools(origItems.map((i) => i.text));
 
-    // Verberg alle originele items (enkel de .d2l-navigation-s-item kinderen, NOOIT navContainer zelf!)
+    // Verberg alle originele items (incl. Brightspace's eigen .d2l-navigation-s-more)
+    const insertAnchor = origChildren[0] || navContainer.firstChild;
     for (const ch of origChildren) {
       ch.style.setProperty('display', 'none', 'important');
       ch.setAttribute(HOME_HIDDEN_ORIG_ATTR, '1');
     }
+    navContainer.querySelectorAll('.d2l-navigation-s-more').forEach((m) => {
+      m.style.setProperty('display', 'none', 'important');
+      m.setAttribute(HOME_HIDDEN_ORIG_ATTR, '1');
+    });
 
     const pinnedSet = new Set(
       (Array.isArray(pinnedHomeTools) ? pinnedHomeTools : DEFAULT_HOME_PINNED)
@@ -673,8 +676,8 @@
     const pinnedNodes = [];
 
     for (const item of wantedPinned) {
-      const node = buildNavLinkItem(item, templateItem);
-      navContainer.appendChild(node);
+      const node = buildNavLinkItem(item);
+      navContainer.insertBefore(node, insertAnchor);
       const key = item.text.toLowerCase();
       actuallyPinnedKeys.add(key);
       pinnedNodes.push({ key, node });
@@ -689,8 +692,8 @@
 
     let remaining = allItems.filter((it) => !actuallyPinnedKeys.has(it.text.toLowerCase()));
     if (remaining.length > 0) {
-      let anderEl = buildAnderDropdownItem(remaining, templateItem);
-      navContainer.appendChild(anderEl);
+      let anderEl = buildAnderDropdownItem(remaining);
+      navContainer.insertBefore(anderEl, insertAnchor);
 
       while (pinnedNodes.length > 0 && isOverflowing()) {
         const last = pinnedNodes.pop();
@@ -701,7 +704,7 @@
       const finalRemaining = allItems.filter((it) => !actuallyPinnedKeys.has(it.text.toLowerCase()));
       if (finalRemaining.length !== remaining.length) {
         anderEl.remove();
-        navContainer.appendChild(buildAnderDropdownItem(finalRemaining, templateItem));
+        navContainer.insertBefore(buildAnderDropdownItem(finalRemaining), insertAnchor);
       }
     }
   }
