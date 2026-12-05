@@ -10,9 +10,10 @@ const DEFAULT_SETTINGS = {
   highlightActiveNav: true,   // Onderstreep actieve pagina in de blauwe Ufora-header
   pinNavbarEnabled: true,     // Vastmaken van Ufora-tools / Overige tools aan blauwe header
   courseSwitcherEnabled: true,// Hover op UGent-logo / vaknaam toont snelle vakkenlijst + Home
-  homeSplitTabs: true,        // Scheid Vakken en Aankondigingen in twee menu's op de homepagina
+  homeSplitTabs: true,        // Scheid Vakken en Aankondigingen in de blauwe header op de homepagina
+  homeMergeDropdowns: true,   // Voeg de 2 uitklapmenu's (Ufora & UGent) op de homepagina samen tot "Andere"
   homeHideDropdowns: true,    // Verberg overbodige uitklapmenu's op de homepagina
-  homeFixFooter: true,        // Fix layout en positie van de footer op de homepagina
+  homeFixFooter: true,        // Vervang de homepagina-footer door 1 strakke blauwe footer zonder scrollbar
   renameDownloads: true,      // Bestanden op Inhoud-pagina downloaden met Ufora-weergavenaam
   contentViewsEnabled: true,  // Extra weergaves (Doorlopend & Bestandsbeheer) op Inhoud-pagina
   contentViewMode: 'ufora',   // 'ufora' | 'continuous' | 'explorer'
@@ -28,6 +29,7 @@ const STORAGE_KEYS = [
   'demoMode',
   'settings',
   'pinnedNavbarTools',
+  'pinnedHomeTools',
   'discoveredTools',
   'topicDownloadNames',
 ];
@@ -225,7 +227,8 @@ async function getState() {
     demoMode: Boolean(data.demoMode),
     settings: { ...DEFAULT_SETTINGS, ...(data.settings || {}) },
     pinnedNavbarTools: Array.isArray(data.pinnedNavbarTools) ? data.pinnedNavbarTools : [],
-    discoveredTools: data.discoveredTools || { uforaTools: [], otherTools: [] },
+    pinnedHomeTools: Array.isArray(data.pinnedHomeTools) ? data.pinnedHomeTools : [],
+    discoveredTools: data.discoveredTools || { uforaTools: [], otherTools: [], homeTools: [] },
   };
 }
 
@@ -590,6 +593,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             : [];
           await chrome.storage.local.set({ pinnedNavbarTools: list });
           sendResponse({ ok: true, pinnedNavbarTools: list });
+          break;
+        }
+
+        case 'UPDATE_PINNED_HOME_TOOLS': {
+          const list = Array.isArray(message.pinnedHomeTools)
+            ? [...new Set(message.pinnedHomeTools.map((t) => String(t).trim()).filter(Boolean))]
+            : [];
+          await chrome.storage.local.set({ pinnedHomeTools: list });
+          sendResponse({ ok: true, pinnedHomeTools: list });
           break;
         }
 

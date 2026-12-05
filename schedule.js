@@ -46,6 +46,7 @@ const appState = {
     pinNavbarEnabled: true,
     courseSwitcherEnabled: true,
     homeSplitTabs: true,
+    homeMergeDropdowns: true,
     homeHideDropdowns: true,
     homeFixFooter: true,
     renameDownloads: true,
@@ -56,7 +57,8 @@ const appState = {
   uforaEvents: [],
   events: [],
   pinnedNavbarTools: [],
-  discoveredTools: { uforaTools: [], otherTools: [] },
+  pinnedHomeTools: [],
+  discoveredTools: { uforaTools: [], otherTools: [], homeTools: [] },
   courseColorMap: new Map(),
   weekStart: getMonday(new Date()),
   viewMode: 'week', // 'week' | 'list'
@@ -144,6 +146,7 @@ const els = {
   settingHighlightActiveNav: document.getElementById('settingHighlightActiveNav'),
   settingCourseSwitcher: document.getElementById('settingCourseSwitcher'),
   settingHomeSplitTabs: document.getElementById('settingHomeSplitTabs'),
+  settingHomeMergeDropdowns: document.getElementById('settingHomeMergeDropdowns'),
   settingHomeHideDropdowns: document.getElementById('settingHomeHideDropdowns'),
   settingHomeFixFooter: document.getElementById('settingHomeFixFooter'),
   settingRenameDownloads: document.getElementById('settingRenameDownloads'),
@@ -152,6 +155,7 @@ const els = {
   settingsToolsContainer: document.getElementById('settingsToolsContainer'),
   settingsUforaToolsList: document.getElementById('settingsUforaToolsList'),
   settingsOtherToolsList: document.getElementById('settingsOtherToolsList'),
+  settingsHomeToolsList: document.getElementById('settingsHomeToolsList'),
   settingsNativeLink: document.getElementById('settingsNativeLink'),
   settingsOpenTabLink: document.getElementById('settingsOpenTabLink'),
 };
@@ -1118,7 +1122,7 @@ function getTimeEditCoverageText() {
   return `${list.length} lessen geladen (${fmt(first)} t.e.m. ${fmt(last)})`;
 }
 
-function renderToolCheckboxes(container, toolNames, emptyText = '') {
+function renderToolCheckboxes(container, toolNames, emptyText = '', isHome = false) {
   if (!container) return;
   container.textContent = '';
 
@@ -1132,7 +1136,12 @@ function renderToolCheckboxes(container, toolNames, emptyText = '') {
     return;
   }
 
-  const pinnedSet = new Set(appState.pinnedNavbarTools.map((t) => t.toLowerCase()));
+  const getList = () => (isHome ? appState.pinnedHomeTools : appState.pinnedNavbarTools);
+  const setList = (next) => {
+    if (isHome) appState.pinnedHomeTools = next;
+    else appState.pinnedNavbarTools = next;
+  };
+  const pinnedSet = new Set(getList().map((t) => t.toLowerCase()));
 
   for (const name of toolNames) {
     const label = document.createElement('label');
@@ -1143,19 +1152,26 @@ function renderToolCheckboxes(container, toolNames, emptyText = '') {
     cb.checked = pinnedSet.has(name.toLowerCase());
     cb.addEventListener('change', async () => {
       const key = name.toLowerCase();
+      let list = getList();
       if (cb.checked) {
-        if (!appState.pinnedNavbarTools.some((t) => t.toLowerCase() === key)) {
-          appState.pinnedNavbarTools = [...appState.pinnedNavbarTools, name];
+        if (!list.some((t) => t.toLowerCase() === key)) {
+          list = [...list, name];
         }
       } else {
-        appState.pinnedNavbarTools = appState.pinnedNavbarTools.filter(
-          (t) => t.toLowerCase() !== key
-        );
+        list = list.filter((t) => t.toLowerCase() !== key);
       }
-      await sendMessage({
-        type: 'UPDATE_PINNED_TOOLS',
-        pinnedNavbarTools: appState.pinnedNavbarTools,
-      });
+      setList(list);
+      if (isHome) {
+        await sendMessage({
+          type: 'UPDATE_PINNED_HOME_TOOLS',
+          pinnedHomeTools: appState.pinnedHomeTools,
+        });
+      } else {
+        await sendMessage({
+          type: 'UPDATE_PINNED_TOOLS',
+          pinnedNavbarTools: appState.pinnedNavbarTools,
+        });
+      }
     });
 
     const span = document.createElement('span');
@@ -1173,12 +1189,19 @@ function renderSettingsToolsSection() {
     appState.discoveredTools?.uforaTools || []
   );
   const otherTools = mergeToolLists([], appState.discoveredTools?.otherTools || []);
+  const homeTools = mergeToolLists([], appState.discoveredTools?.homeTools || []);
 
   renderToolCheckboxes(els.settingsUforaToolsList, uforaTools);
   renderToolCheckboxes(
     els.settingsOtherToolsList,
     otherTools,
     'Open een vak op Ufora om Overige tools automatisch te laden.'
+  );
+  renderToolCheckboxes(
+    els.settingsHomeToolsList,
+    homeTools,
+    'Open de Ufora-homepagina om items uit Andere automatisch te laden.',
+    true
   );
 }
 
@@ -1202,6 +1225,7 @@ function openSettingsModal() {
   els.settingHighlightActiveNav.checked = appState.settings.highlightActiveNav !== false;
   els.settingCourseSwitcher.checked = appState.settings.courseSwitcherEnabled !== false;
   els.settingHomeSplitTabs.checked = appState.settings.homeSplitTabs !== false;
+  els.settingHomeMergeDropdowns.checked = appState.settings.homeMergeDropdowns !== false;
   els.settingHomeHideDropdowns.checked = appState.settings.homeHideDropdowns !== false;
   els.settingHomeFixFooter.checked = appState.settings.homeFixFooter !== false;
   els.settingRenameDownloads.checked = appState.settings.renameDownloads !== false;
@@ -1353,7 +1377,8 @@ async function loadInitialState() {
   appState.uforaCachedAt = st.uforaCachedAt || null;
   appState.settings = st.settings;
   appState.pinnedNavbarTools = Array.isArray(st.pinnedNavbarTools) ? st.pinnedNavbarTools : [];
-  appState.discoveredTools = st.discoveredTools || { uforaTools: [], otherTools: [] };
+  appState.pinnedHomeTools = Array.isArray(st.pinnedHomeTools) ? st.pinnedHomeTools : [];
+  appState.discoveredTools = st.discoveredTools || { uforaTools: [], otherTools: [], homeTools: [] };
 
   applyTheme(appState.settings.theme);
 
@@ -1593,6 +1618,14 @@ function bindEvents() {
     await sendMessage({
       type: 'UPDATE_SETTINGS',
       settings: { homeSplitTabs: appState.settings.homeSplitTabs },
+    });
+  });
+
+  els.settingHomeMergeDropdowns.addEventListener('change', async () => {
+    appState.settings.homeMergeDropdowns = els.settingHomeMergeDropdowns.checked;
+    await sendMessage({
+      type: 'UPDATE_SETTINGS',
+      settings: { homeMergeDropdowns: appState.settings.homeMergeDropdowns },
     });
   });
 

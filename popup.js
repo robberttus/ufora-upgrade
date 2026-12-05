@@ -20,6 +20,7 @@ const enabledToggle = document.getElementById('enabledToggle');
 const highlightNavToggle = document.getElementById('highlightNavToggle');
 const courseSwitcherToggle = document.getElementById('courseSwitcherToggle');
 const homeSplitTabsToggle = document.getElementById('homeSplitTabsToggle');
+const homeMergeDropdownsToggle = document.getElementById('homeMergeDropdownsToggle');
 const homeHideDropdownsToggle = document.getElementById('homeHideDropdownsToggle');
 const homeFixFooterToggle = document.getElementById('homeFixFooterToggle');
 const renameDownloadsToggle = document.getElementById('renameDownloadsToggle');
@@ -29,8 +30,10 @@ const popupToolsWrap = document.getElementById('popupToolsWrap');
 const pinnedCountBadge = document.getElementById('pinnedCountBadge');
 const popupUforaTools = document.getElementById('popupUforaTools');
 const popupOtherTools = document.getElementById('popupOtherTools');
+const popupHomeTools = document.getElementById('popupHomeTools');
 
 let currentPinnedTools = [];
+let currentPinnedHomeTools = [];
 
 function formatTime(d) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -119,11 +122,11 @@ function renderNextEvent(timedEvents, uforaEvents) {
 
 function updatePinnedCount() {
   if (!pinnedCountBadge) return;
-  const n = currentPinnedTools.length;
+  const n = currentPinnedTools.length + currentPinnedHomeTools.length;
   pinnedCountBadge.textContent = n > 0 ? `${n} vastgemaakt ▾` : 'Kies ▾';
 }
 
-function renderPopupToolList(container, names, emptyText = '') {
+function renderPopupToolList(container, names, emptyText = '', isHome = false) {
   if (!container) return;
   container.textContent = '';
   if (names.length === 0) {
@@ -136,7 +139,12 @@ function renderPopupToolList(container, names, emptyText = '') {
     return;
   }
 
-  const pinnedSet = new Set(currentPinnedTools.map((t) => t.toLowerCase()));
+  const getList = () => (isHome ? currentPinnedHomeTools : currentPinnedTools);
+  const setList = (next) => {
+    if (isHome) currentPinnedHomeTools = next;
+    else currentPinnedTools = next;
+  };
+  const pinnedSet = new Set(getList().map((t) => t.toLowerCase()));
   for (const name of names) {
     const lbl = document.createElement('label');
     lbl.className = 'popup-tool-check';
@@ -145,18 +153,27 @@ function renderPopupToolList(container, names, emptyText = '') {
     cb.checked = pinnedSet.has(name.toLowerCase());
     cb.addEventListener('change', () => {
       const key = name.toLowerCase();
+      let list = getList();
       if (cb.checked) {
-        if (!currentPinnedTools.some((t) => t.toLowerCase() === key)) {
-          currentPinnedTools = [...currentPinnedTools, name];
+        if (!list.some((t) => t.toLowerCase() === key)) {
+          list = [...list, name];
         }
       } else {
-        currentPinnedTools = currentPinnedTools.filter((t) => t.toLowerCase() !== key);
+        list = list.filter((t) => t.toLowerCase() !== key);
       }
+      setList(list);
       updatePinnedCount();
-      chrome.runtime.sendMessage({
-        type: 'UPDATE_PINNED_TOOLS',
-        pinnedNavbarTools: currentPinnedTools,
-      });
+      if (isHome) {
+        chrome.runtime.sendMessage({
+          type: 'UPDATE_PINNED_HOME_TOOLS',
+          pinnedHomeTools: currentPinnedHomeTools,
+        });
+      } else {
+        chrome.runtime.sendMessage({
+          type: 'UPDATE_PINNED_TOOLS',
+          pinnedNavbarTools: currentPinnedTools,
+        });
+      }
     });
     const sp = document.createElement('span');
     sp.textContent = name;
@@ -179,6 +196,7 @@ async function init() {
     highlightNavToggle.checked = state.settings?.highlightActiveNav !== false;
     courseSwitcherToggle.checked = state.settings?.courseSwitcherEnabled !== false;
     homeSplitTabsToggle.checked = state.settings?.homeSplitTabs !== false;
+    homeMergeDropdownsToggle.checked = state.settings?.homeMergeDropdowns !== false;
     homeHideDropdownsToggle.checked = state.settings?.homeHideDropdowns !== false;
     homeFixFooterToggle.checked = state.settings?.homeFixFooter !== false;
     renameDownloadsToggle.checked = state.settings?.renameDownloads !== false;
@@ -188,13 +206,20 @@ async function init() {
     const includeUfora = state.settings?.includeUfora !== false;
 
     currentPinnedTools = Array.isArray(state.pinnedNavbarTools) ? state.pinnedNavbarTools : [];
-    const disc = state.discoveredTools || { uforaTools: [], otherTools: [] };
+    currentPinnedHomeTools = Array.isArray(state.pinnedHomeTools) ? state.pinnedHomeTools : [];
+    const disc = state.discoveredTools || { uforaTools: [], otherTools: [], homeTools: [] };
     updatePinnedCount();
     renderPopupToolList(popupUforaTools, mergeToolLists(DEFAULT_UFORA_TOOLS, disc.uforaTools || []));
     renderPopupToolList(
       popupOtherTools,
       mergeToolLists([], disc.otherTools || []),
       'Open een vak op Ufora om Overige tools te laden.'
+    );
+    renderPopupToolList(
+      popupHomeTools,
+      mergeToolLists([], disc.homeTools || []),
+      'Open de Ufora-homepagina om items uit Andere te laden.',
+      true
     );
 
     if (state.icalUrl) {
@@ -265,6 +290,13 @@ homeSplitTabsToggle.addEventListener('change', () => {
   chrome.runtime.sendMessage({
     type: 'UPDATE_SETTINGS',
     settings: { homeSplitTabs: homeSplitTabsToggle.checked },
+  });
+});
+
+homeMergeDropdownsToggle.addEventListener('change', () => {
+  chrome.runtime.sendMessage({
+    type: 'UPDATE_SETTINGS',
+    settings: { homeMergeDropdowns: homeMergeDropdownsToggle.checked },
   });
 });
 

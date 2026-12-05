@@ -329,11 +329,24 @@
           <div>
             <div class="setting-label-row">
               <span class="setting-label">Homepagina: Vakken &amp; Aankondigingen scheiden</span>
-              <button type="button" class="info-tip" data-tip="Scheidt Mijn vakken en Aankondigingen op de Ufora-homepagina in twee overzichtelijke tab-menu's." aria-label="Uitleg">i</button>
+              <button type="button" class="info-tip" data-tip="Scheidt Vakken en Aankondigingen op de homepagina en plaatst ze rechtstreeks in de blauwe headerbalk." aria-label="Uitleg">i</button>
             </div>
           </div>
           <label class="switch">
             <input id="settingHomeSplitTabs" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label-row">
+              <span class="setting-label">Homepagina: Uitklapmenu's samenvoegen (Andere)</span>
+              <button type="button" class="info-tip" data-tip="Voegt de twee uitklapmenu's (Ufora en UGent) in de blauwe header op de homepagina samen tot één menu 'Andere'. Onder 'Vastmaken aan Ufora-taakbalk' kan je kiezen welke items je vastmaakt aan de header." aria-label="Uitleg">i</button>
+            </div>
+          </div>
+          <label class="switch">
+            <input id="settingHomeMergeDropdowns" type="checkbox" checked />
             <span class="slider"></span>
           </label>
         </div>
@@ -413,6 +426,10 @@
             <div class="tools-group">
               <div class="tools-group-title">Overige tools</div>
               <div id="settingsOtherToolsList" class="tools-checkbox-grid"></div>
+            </div>
+            <div class="tools-group">
+              <div class="tools-group-title">Homepagina (Andere)</div>
+              <div id="settingsHomeToolsList" class="tools-checkbox-grid"></div>
             </div>
           </div>
         </div>

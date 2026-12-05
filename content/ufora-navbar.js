@@ -114,6 +114,7 @@
     const directItems = container.querySelectorAll('.d2l-navigation-s-item');
     for (const item of directItems) {
       if (item === uforaGroup || item === otherGroup) continue;
+      if (item.getAttribute('data-ufora-plus-home-nav') === '1') continue;
       if (window.getComputedStyle(item).display === 'none') continue;
       const a = item.querySelector('a.d2l-navigation-s-link, a[href]');
       if (!a) continue;
@@ -259,7 +260,11 @@
       nextOther.length !== (cachedDiscovered.otherTools || []).length;
 
     if (changed) {
-      cachedDiscovered = { uforaTools: nextUfora, otherTools: nextOther };
+      cachedDiscovered = {
+        ...cachedDiscovered,
+        uforaTools: nextUfora,
+        otherTools: nextOther,
+      };
       try {
         if (chrome?.runtime?.id) {
           chrome.storage.local.set({ discoveredTools: cachedDiscovered });

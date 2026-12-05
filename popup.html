@@ -80,10 +80,21 @@
       <div class="toggle-item">
         <div class="toggle-label-row">
           <span class="toggle-title">Home: Vakken &amp; Aankondigingen</span>
-          <button type="button" class="info-tip" data-tip="Scheidt Mijn vakken en Aankondigingen op de Ufora-homepagina in twee overzichtelijke tab-menu's." aria-label="Uitleg">i</button>
+          <button type="button" class="info-tip" data-tip="Scheidt Vakken en Aankondigingen op de homepagina en plaatst ze rechtstreeks in de blauwe headerbalk." aria-label="Uitleg">i</button>
         </div>
         <label class="switch">
           <input id="homeSplitTabsToggle" type="checkbox" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-item">
+        <div class="toggle-label-row">
+          <span class="toggle-title">Home: Menu's samenvoegen (Andere)</span>
+          <button type="button" class="info-tip" data-tip="Voegt de twee uitklapmenu's (Ufora en UGent) in de blauwe header op de homepagina samen tot één menu 'Andere'. Onder 'Vastmaken aan taakbalk' kan je items uit dit menu vastmaken aan de header." aria-label="Uitleg">i</button>
+        </div>
+        <label class="switch">
+          <input id="homeMergeDropdownsToggle" type="checkbox" checked />
           <span class="slider"></span>
         </label>
       </div>
@@ -156,6 +167,8 @@
           <div id="popupUforaTools" class="tools-grid"></div>
           <div class="tools-subhead">Overige tools</div>
           <div id="popupOtherTools" class="tools-grid"></div>
+          <div class="tools-subhead">Homepagina (Andere)</div>
+          <div id="popupHomeTools" class="tools-grid"></div>
         </div>
       </div>
     </details>
