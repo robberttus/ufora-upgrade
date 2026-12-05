@@ -79,13 +79,14 @@
 
       <div class="toggle-item">
         <div class="toggle-label-row">
-          <span class="toggle-title">Extra Inhoud-weergaves</span>
-          <button type="button" class="info-tip" data-tip="Voegt de weergaves Doorlopend en Bestandsbeheer toe bovenaan de Inhoud-pagina." aria-label="Uitleg">i</button>
+          <span class="toggle-title">Inhoud-weergave</span>
+          <button type="button" class="info-tip" data-tip="Kies hoe de Inhoud-pagina van elk vak wordt weergegeven: Standaard Ufora, Doorlopend (met in-/uitklapbare hiërarchielijnen) of Bestandsbeheer (mappen zoals Verkenner/Teams)." aria-label="Uitleg">i</button>
         </div>
-        <label class="switch">
-          <input id="contentViewsToggle" type="checkbox" checked />
-          <span class="slider"></span>
-        </label>
+        <select id="contentViewModeSelect" class="popup-select">
+          <option value="ufora">Standaard</option>
+          <option value="continuous">Doorlopend</option>
+          <option value="explorer">Bestandsbeheer</option>
+        </select>
       </div>
     </div>
 

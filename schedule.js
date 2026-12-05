@@ -46,6 +46,7 @@ const appState = {
     pinNavbarEnabled: true,
     renameDownloads: true,
     contentViewsEnabled: true,
+    contentViewMode: 'ufora',
   },
   timeeditEvents: [],
   uforaEvents: [],
@@ -138,7 +139,7 @@ const els = {
   settingTheme: document.getElementById('settingTheme'),
   settingHighlightActiveNav: document.getElementById('settingHighlightActiveNav'),
   settingRenameDownloads: document.getElementById('settingRenameDownloads'),
-  settingContentViews: document.getElementById('settingContentViews'),
+  settingContentViewMode: document.getElementById('settingContentViewMode'),
   settingPinNavbarEnabled: document.getElementById('settingPinNavbarEnabled'),
   settingsToolsContainer: document.getElementById('settingsToolsContainer'),
   settingsUforaToolsList: document.getElementById('settingsUforaToolsList'),
@@ -1192,7 +1193,7 @@ function openSettingsModal() {
       : 'light';
   els.settingHighlightActiveNav.checked = appState.settings.highlightActiveNav !== false;
   els.settingRenameDownloads.checked = appState.settings.renameDownloads !== false;
-  els.settingContentViews.checked = appState.settings.contentViewsEnabled !== false;
+  els.settingContentViewMode.value = appState.settings.contentViewMode || 'ufora';
   els.settingPinNavbarEnabled.checked = appState.settings.pinNavbarEnabled !== false;
   els.settingsToolsContainer.classList.toggle('is-disabled', !els.settingPinNavbarEnabled.checked);
   renderSettingsToolsSection();
@@ -1575,11 +1576,14 @@ function bindEvents() {
     });
   });
 
-  els.settingContentViews.addEventListener('change', async () => {
-    appState.settings.contentViewsEnabled = els.settingContentViews.checked;
+  els.settingContentViewMode.addEventListener('change', async () => {
+    appState.settings.contentViewMode = els.settingContentViewMode.value;
     await sendMessage({
       type: 'UPDATE_SETTINGS',
-      settings: { contentViewsEnabled: appState.settings.contentViewsEnabled },
+      settings: {
+        contentViewMode: appState.settings.contentViewMode,
+        contentViewsEnabled: appState.settings.contentViewMode !== 'ufora',
+      },
     });
   });
 

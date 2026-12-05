@@ -328,14 +328,15 @@
         <div class="setting-row">
           <div>
             <div class="setting-label-row">
-              <span class="setting-label">Extra Inhoud-weergaves</span>
-              <button type="button" class="info-tip" data-tip="Voegt bovenaan de Inhoud-pagina een weergavekiezer toe om te wisselen tussen Standaard Ufora, Doorlopend (alles onder elkaar met in- en uitklapmenu's) en Bestandsbeheer (mappenstructuur zoals Windows Verkenner / Teams)." aria-label="Uitleg">i</button>
+              <span class="setting-label">Weergave Inhoud-pagina</span>
+              <button type="button" class="info-tip" data-tip="Kies hoe de Inhoud-pagina van elk vak wordt weergegeven: Standaard Ufora (ongewijzigd), Doorlopend (alle inhoud onder elkaar met doorlopende hiërarchielijnen en in-/uitklapmenu's) of Bestandsbeheer (mappenstructuur zoals Windows Verkenner / Teams)." aria-label="Uitleg">i</button>
             </div>
           </div>
-          <label class="switch">
-            <input id="settingContentViews" type="checkbox" checked />
-            <span class="slider"></span>
-          </label>
+          <select id="settingContentViewMode" class="select-input">
+            <option value="ufora">Standaard Ufora</option>
+            <option value="continuous">Doorlopend</option>
+            <option value="explorer">Bestandsbeheer</option>
+          </select>
         </div>
 
         <hr class="divider" />

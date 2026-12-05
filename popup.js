@@ -19,7 +19,7 @@ const openScheduleBtn = document.getElementById('openScheduleBtn');
 const enabledToggle = document.getElementById('enabledToggle');
 const highlightNavToggle = document.getElementById('highlightNavToggle');
 const renameDownloadsToggle = document.getElementById('renameDownloadsToggle');
-const contentViewsToggle = document.getElementById('contentViewsToggle');
+const contentViewModeSelect = document.getElementById('contentViewModeSelect');
 const pinNavbarToggle = document.getElementById('pinNavbarToggle');
 const popupToolsWrap = document.getElementById('popupToolsWrap');
 const pinnedCountBadge = document.getElementById('pinnedCountBadge');
@@ -174,7 +174,7 @@ async function init() {
     enabledToggle.checked = state.enabled !== false;
     highlightNavToggle.checked = state.settings?.highlightActiveNav !== false;
     renameDownloadsToggle.checked = state.settings?.renameDownloads !== false;
-    contentViewsToggle.checked = state.settings?.contentViewsEnabled !== false;
+    contentViewModeSelect.value = state.settings?.contentViewMode || 'ufora';
     pinNavbarToggle.checked = state.settings?.pinNavbarEnabled !== false;
     popupToolsWrap.classList.toggle('is-disabled', !pinNavbarToggle.checked);
     const includeUfora = state.settings?.includeUfora !== false;
@@ -253,10 +253,14 @@ renameDownloadsToggle.addEventListener('change', () => {
   });
 });
 
-contentViewsToggle.addEventListener('change', () => {
+contentViewModeSelect.addEventListener('change', () => {
+  const mode = contentViewModeSelect.value;
   chrome.runtime.sendMessage({
     type: 'UPDATE_SETTINGS',
-    settings: { contentViewsEnabled: contentViewsToggle.checked },
+    settings: {
+      contentViewMode: mode,
+      contentViewsEnabled: mode !== 'ufora',
+    },
   });
 });
 

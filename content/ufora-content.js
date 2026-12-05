@@ -309,7 +309,12 @@
 
   function ensureHostMounted() {
     if (!isContentHome || !document.body) return;
-    if (!settings.contentViewsEnabled) {
+
+    const useCustomView =
+      settings.contentViewsEnabled !== false &&
+      (settings.contentViewMode === 'continuous' || settings.contentViewMode === 'explorer');
+
+    if (!useCustomView) {
       document.documentElement.classList.remove(ACTIVE_CLASS);
       const h = findHeaderElement();
       if (h) markNativeContentSiblings(h, false);
@@ -330,9 +335,8 @@
       buildShadowShell();
     }
 
-    const useCustomView = settings.contentViewMode === 'continuous' || settings.contentViewMode === 'explorer';
-    const topBranch = markNativeContentSiblings(headerEl, useCustomView);
-    document.documentElement.classList.toggle(ACTIVE_CLASS, useCustomView);
+    const topBranch = markNativeContentSiblings(headerEl, true);
+    document.documentElement.classList.add(ACTIVE_CLASS);
 
     if (topBranch && topBranch.parentNode === document.body) {
       if (hostEl.parentNode !== document.body || topBranch.nextSibling !== hostEl) {
@@ -340,11 +344,15 @@
       }
     }
 
+    if (!tocData && !tocLoading) {
+      fetchCourseToc().then(() => renderUi());
+    }
+
     renderUi();
   }
 
   /* ==========================================================================
-     Shadow DOM UI (Standaard / Doorlopend / Bestandsbeheer)
+     Shadow DOM UI (zonder bovenbalk — zoekbalk & knoppen bovenaan linker menu)
      ========================================================================== */
 
   function buildShadowShell() {
@@ -358,65 +366,38 @@
           font-size: 14px;
           line-height: 1.45;
         }
-        .switcher-bar {
+
+        /* Gedeelde 2-koloms layout direct onder de blauwe Ufora-header */
+        .workspace {
+          display: grid;
+          grid-template-columns: 276px minmax(0, 1fr);
+          min-height: calc(100vh - 115px);
+          background: #ffffff;
+        }
+
+        .sidebar {
+          border-right: 1px solid #e2e8f0;
+          background: #fafbfd;
+          padding: 14px 12px 24px;
           display: flex;
-          align-items: center;
-          justify-content: space-between;
-          flex-wrap: wrap;
+          flex-direction: column;
           gap: 10px;
-          padding: 10px 24px;
-          background: #f8fafc;
+        }
+
+        .sidebar-controls {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+          padding-bottom: 10px;
           border-bottom: 1px solid #e2e8f0;
         }
-        .switcher-left, .switcher-right {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          flex-wrap: wrap;
-        }
-        .seg {
-          display: inline-flex;
-          background: #e9eef5;
-          border: 1px solid #d5dfec;
-          border-radius: 9px;
-          padding: 2px;
-          gap: 2px;
-        }
-        .seg-btn {
-          border: none;
-          background: transparent;
-          color: #475569;
-          font-size: 13px;
-          font-weight: 600;
-          padding: 5px 12px;
-          border-radius: 7px;
-          cursor: pointer;
-          transition: background 0.12s ease, color 0.12s ease;
-        }
-        .seg-btn:hover { color: #0f172a; }
-        .seg-btn.active {
-          background: #ffffff;
-          color: #1e64c8;
-          box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-        }
-        .btn {
-          border: 1px solid #cbd5e1;
-          background: #ffffff;
-          color: #1e293b;
-          font-size: 12.5px;
-          font-weight: 600;
-          padding: 5px 11px;
-          border-radius: 8px;
-          cursor: pointer;
-        }
-        .btn:hover { border-color: #1e64c8; color: #1e64c8; }
-        .btn:disabled { opacity: 0.45; cursor: default; }
+
         .search-input {
-          padding: 6px 11px;
+          width: 100%;
+          padding: 7px 10px;
           border: 1px solid #cbd5e1;
           border-radius: 8px;
           font-size: 13px;
-          width: 220px;
           background: #ffffff;
           color: #0f172a;
           outline: none;
@@ -426,30 +407,40 @@
           box-shadow: 0 0 0 3px rgba(30, 100, 200, 0.12);
         }
 
-        /* Gedeelde 2-koloms layout */
-        .workspace {
+        .sidebar-btn-row {
           display: grid;
-          grid-template-columns: 270px minmax(0, 1fr);
-          min-height: calc(100vh - 170px);
+          grid-template-columns: 1fr 1fr;
+          gap: 6px;
+        }
+
+        .btn {
+          border: 1px solid #cbd5e1;
           background: #ffffff;
+          color: #1e293b;
+          font-size: 12px;
+          font-weight: 600;
+          padding: 6px 8px;
+          border-radius: 7px;
+          cursor: pointer;
+          text-align: center;
+          white-space: nowrap;
         }
-        .sidebar {
-          border-right: 1px solid #e2e8f0;
-          background: #fafbfd;
-          padding: 14px 12px 24px;
-        }
+        .btn:hover { border-color: #1e64c8; color: #1e64c8; }
+        .btn:disabled { opacity: 0.42; cursor: default; }
+
         .sidebar-title {
-          font-size: 11.5px;
+          font-size: 11px;
           font-weight: 750;
           text-transform: uppercase;
           letter-spacing: 0.05em;
           color: #64748b;
-          padding: 0 8px 8px;
+          padding: 0 6px;
         }
+
         .tree-node { margin-left: 0; }
         .tree-children {
-          margin-left: 14px;
-          border-left: 1px solid #e2e8f0;
+          margin-left: 13px;
+          border-left: 1.5px solid #e2e8f0;
           padding-left: 6px;
         }
         .tree-row {
@@ -495,69 +486,120 @@
         }
 
         .content-pane {
-          padding: 18px 26px 40px;
+          padding: 18px 28px 44px;
           min-width: 0;
         }
 
-        /* Doorlopend — accordions */
-        .mod-card {
-          border: 1px solid #e2e8f0;
-          border-radius: 12px;
-          background: #ffffff;
+        /* ================================================================
+           Doorlopend — Reddit-comment-thread stijl met verticale lijnen
+           ================================================================ */
+        .thread-node {
           margin-bottom: 14px;
-          overflow: hidden;
         }
-        .mod-card.is-sub {
-          margin: 10px 0 4px 16px;
-          border-color: #e6ecf4;
-          border-radius: 10px;
+        .thread-node.is-sub {
+          margin-top: 8px;
+          margin-bottom: 6px;
         }
-        .mod-card.flash {
-          box-shadow: 0 0 0 2.5px #1e64c8;
-          transition: box-shadow 0.3s ease;
+        .thread-node.flash > .thread-header {
+          background: #e8f0fe;
+          border-radius: 8px;
         }
-        .mod-header {
+
+        .thread-header {
           display: flex;
           align-items: center;
           gap: 8px;
-          padding: 11px 14px;
-          background: #f8fafc;
-          border-bottom: 1px solid #eef2f6;
+          padding: 5px 8px 5px 2px;
+          border-radius: 7px;
           cursor: pointer;
           user-select: none;
+          transition: background 0.12s ease;
         }
-        .mod-card.is-collapsed .mod-header { border-bottom: none; }
-        .mod-header:hover { background: #f1f5f9; }
-        .mod-title {
-          font-weight: 700;
-          font-size: 14.5px;
-          color: #0f172a;
-          flex: 1;
+        .thread-header:hover {
+          background: #f4f7fb;
         }
-        .mod-count {
+
+        .thread-toggle {
+          width: 20px;
+          height: 20px;
+          border-radius: 50%;
+          border: 1px solid #cbd5e1;
+          background: #ffffff;
+          color: #475569;
           font-size: 12px;
-          font-weight: 600;
+          font-weight: 700;
+          line-height: 1;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+        .thread-header:hover .thread-toggle {
+          border-color: #1e64c8;
+          color: #1e64c8;
+        }
+
+        .thread-title {
+          font-weight: 700;
+          font-size: 15px;
+          color: #0f172a;
+          letter-spacing: -0.01em;
+        }
+        .thread-node.is-sub > .thread-header .thread-title {
+          font-size: 14px;
+          font-weight: 650;
+          color: #1e293b;
+        }
+
+        .thread-count {
+          font-size: 12px;
           color: #64748b;
-          background: #e9eef5;
-          padding: 2px 8px;
-          border-radius: 999px;
+          font-weight: 500;
         }
-        .mod-body {
-          padding: 6px 12px 10px;
+
+        .thread-body {
+          display: grid;
+          grid-template-columns: 20px minmax(0, 1fr);
+          gap: 8px;
+          padding-left: 2px;
         }
-        .mod-card.is-collapsed > .mod-body { display: none; }
+        .thread-node.is-collapsed > .thread-body {
+          display: none;
+        }
+
+        /* Klikbare verticale Reddit-lijn (klapt de hele tak in bij klik) */
+        .thread-gutter {
+          display: flex;
+          justify-content: center;
+          cursor: pointer;
+          padding: 2px 0;
+        }
+        .thread-line {
+          width: 2px;
+          height: 100%;
+          border-radius: 2px;
+          background: #dce3ed;
+          transition: background 0.14s ease, width 0.14s ease;
+        }
+        .thread-gutter:hover .thread-line {
+          background: #1e64c8;
+          width: 2.5px;
+        }
+
+        .thread-children {
+          min-width: 0;
+          padding: 2px 0 4px;
+        }
 
         /* Topic-rijen */
         .topic-row {
           display: flex;
           align-items: center;
           gap: 10px;
-          padding: 8px 8px;
-          border-radius: 8px;
-          border-bottom: 1px solid #f1f5f9;
+          padding: 6px 8px;
+          border-radius: 7px;
         }
-        .topic-row:last-child { border-bottom: none; }
-        .topic-row:hover { background: #f8fafc; }
+        .topic-row:hover { background: #f4f7fb; }
         .topic-link {
           flex: 1;
           min-width: 0;
@@ -580,7 +622,7 @@
           color: #1e64c8;
           font-size: 12px;
           font-weight: 600;
-          padding: 4px 10px;
+          padding: 3px 9px;
           border-radius: 7px;
           cursor: pointer;
           flex-shrink: 0;
@@ -596,9 +638,9 @@
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          min-width: 44px;
+          min-width: 42px;
           padding: 2px 6px;
-          border-radius: 6px;
+          border-radius: 5px;
           font-size: 10.5px;
           font-weight: 750;
           letter-spacing: 0.03em;
@@ -705,24 +747,19 @@
         }
       </style>
       <div class="wrap">
-        <div class="switcher-bar">
-          <div class="switcher-left">
-            <div class="seg" role="tablist" aria-label="Inhoudsweergave">
-              <button class="seg-btn" data-mode="ufora" type="button">Standaard Ufora</button>
-              <button class="seg-btn" data-mode="continuous" type="button">Doorlopend</button>
-              <button class="seg-btn" data-mode="explorer" type="button">Bestandsbeheer</button>
-            </div>
-          </div>
-          <div id="customControls" class="switcher-right hidden">
-            <button id="expandAllBtn" class="btn hidden" type="button">Alles uitklappen</button>
-            <button id="collapseAllBtn" class="btn hidden" type="button">Alles inklappen</button>
-            <button id="expBackBtn" class="btn hidden" type="button">← Terug</button>
-            <button id="expUpBtn" class="btn hidden" type="button">↑ Omhoog</button>
-            <input id="contentSearch" class="search-input" type="search" placeholder="Zoek in inhoud..." />
-          </div>
-        </div>
-        <div id="workspace" class="workspace hidden">
+        <div id="workspace" class="workspace">
           <aside class="sidebar">
+            <div class="sidebar-controls">
+              <input id="contentSearch" class="search-input" type="search" placeholder="Zoek in inhoud..." />
+              <div id="continuousBtnRow" class="sidebar-btn-row hidden">
+                <button id="expandAllBtn" class="btn" type="button">Alles uitklappen</button>
+                <button id="collapseAllBtn" class="btn" type="button">Alles inklappen</button>
+              </div>
+              <div id="explorerBtnRow" class="sidebar-btn-row hidden">
+                <button id="expBackBtn" class="btn" type="button">← Terug</button>
+                <button id="expUpBtn" class="btn" type="button">↑ Omhoog</button>
+              </div>
+            </div>
             <div id="sidebarTitle" class="sidebar-title">Mappen</div>
             <div id="sidebarTree"></div>
           </aside>
@@ -730,33 +767,6 @@
         </div>
       </div>
     `;
-
-    shadowRoot.querySelectorAll('.seg-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const nextMode = btn.dataset.mode;
-        if (!nextMode || nextMode === settings.contentViewMode) return;
-        settings.contentViewMode = nextMode;
-        searchQuery = '';
-        const searchEl = shadowRoot.getElementById('contentSearch');
-        if (searchEl) searchEl.value = '';
-
-        try {
-          if (chrome?.runtime?.id) {
-            chrome.runtime.sendMessage({
-              type: 'UPDATE_SETTINGS',
-              settings: { contentViewMode: nextMode },
-            });
-          }
-        } catch {
-          // Negeer
-        }
-
-        ensureHostMounted();
-        if ((nextMode === 'continuous' || nextMode === 'explorer') && !tocData && !tocLoading) {
-          fetchCourseToc().then(() => renderUi());
-        }
-      });
-    });
 
     shadowRoot.getElementById('expandAllBtn').addEventListener('click', () => {
       collapsedCenterModules.clear();
@@ -800,20 +810,10 @@
     if (!shadowRoot) return;
 
     const mode = settings.contentViewMode || 'ufora';
-    shadowRoot.querySelectorAll('.seg-btn').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.mode === mode);
-    });
+    if (mode !== 'continuous' && mode !== 'explorer') return;
 
-    const isCustom = mode === 'continuous' || mode === 'explorer';
-    shadowRoot.getElementById('customControls').classList.toggle('hidden', !isCustom);
-    shadowRoot.getElementById('workspace').classList.toggle('hidden', !isCustom);
-
-    if (!isCustom) return;
-
-    shadowRoot.getElementById('expandAllBtn').classList.toggle('hidden', mode !== 'continuous');
-    shadowRoot.getElementById('collapseAllBtn').classList.toggle('hidden', mode !== 'continuous');
-    shadowRoot.getElementById('expBackBtn').classList.toggle('hidden', mode !== 'explorer');
-    shadowRoot.getElementById('expUpBtn').classList.toggle('hidden', mode !== 'explorer');
+    shadowRoot.getElementById('continuousBtnRow').classList.toggle('hidden', mode !== 'continuous');
+    shadowRoot.getElementById('explorerBtnRow').classList.toggle('hidden', mode !== 'explorer');
     shadowRoot.getElementById('expBackBtn').disabled = explorerHistory.length === 0;
     shadowRoot.getElementById('expUpBtn').disabled = explorerCurrentPath.length === 0;
 
@@ -1010,15 +1010,9 @@
         pane.appendChild(box);
         return;
       }
-      const card = document.createElement('div');
-      card.className = 'mod-card';
-      const body = document.createElement('div');
-      body.className = 'mod-body';
       for (const m of matches) {
-        body.appendChild(createTopicRow(m.topic, m.folderPath));
+        pane.appendChild(createTopicRow(m.topic, m.folderPath));
       }
-      card.appendChild(body);
-      pane.appendChild(card);
       return;
     }
 
@@ -1030,63 +1024,78 @@
       return;
     }
 
-    const buildModuleCard = (mod, isSub = false) => {
+    const buildThreadNode = (mod, isSub = false) => {
       const modId = String(mod.ModuleId);
       const isCollapsed = collapsedCenterModules.has(modId);
 
-      const card = document.createElement('div');
-      card.className = 'mod-card' + (isSub ? ' is-sub' : '') + (isCollapsed ? ' is-collapsed' : '');
-      card.dataset.modId = modId;
+      const node = document.createElement('div');
+      node.className = 'thread-node' + (isSub ? ' is-sub' : '') + (isCollapsed ? ' is-collapsed' : '');
+      node.dataset.modId = modId;
+
+      const toggleCollapse = () => {
+        if (collapsedCenterModules.has(modId)) collapsedCenterModules.delete(modId);
+        else collapsedCenterModules.add(modId);
+        renderUi();
+      };
 
       const header = document.createElement('div');
-      header.className = 'mod-header';
+      header.className = 'thread-header';
+      header.addEventListener('click', toggleCollapse);
 
-      const chev = document.createElement('span');
-      chev.className = 'chev';
-      chev.textContent = isCollapsed ? '▸' : '▾';
+      const toggleBtn = document.createElement('span');
+      toggleBtn.className = 'thread-toggle';
+      toggleBtn.textContent = isCollapsed ? '+' : '−';
 
       const title = document.createElement('span');
-      title.className = 'mod-title';
+      title.className = 'thread-title';
       title.textContent = mod.Title || 'Module';
 
       const totalCount = countItemsRecursive(mod);
       const countEl = document.createElement('span');
-      countEl.className = 'mod-count';
-      countEl.textContent = `${totalCount} ${totalCount === 1 ? 'item' : 'items'}`;
+      countEl.className = 'thread-count';
+      countEl.textContent = `· ${totalCount} ${totalCount === 1 ? 'item' : 'items'}`;
 
-      header.append(chev, title, countEl);
-      header.addEventListener('click', () => {
-        if (collapsedCenterModules.has(modId)) collapsedCenterModules.delete(modId);
-        else collapsedCenterModules.add(modId);
-        renderUi();
-      });
+      header.append(toggleBtn, title, countEl);
 
+      // Reddit-stijl body: klikbare verticale streep links + inhoud rechts
       const body = document.createElement('div');
-      body.className = 'mod-body';
+      body.className = 'thread-body';
+
+      const gutter = document.createElement('div');
+      gutter.className = 'thread-gutter';
+      gutter.title = 'Klik om deze sectie in te klappen';
+      gutter.addEventListener('click', toggleCollapse);
+      const line = document.createElement('div');
+      line.className = 'thread-line';
+      gutter.appendChild(line);
+
+      const children = document.createElement('div');
+      children.className = 'thread-children';
 
       const topics = Array.isArray(mod.Topics) ? mod.Topics : [];
       for (const topic of topics) {
-        body.appendChild(createTopicRow(topic));
+        children.appendChild(createTopicRow(topic));
       }
 
       const subMods = Array.isArray(mod.Modules) ? mod.Modules : [];
       for (const sub of subMods) {
-        body.appendChild(buildModuleCard(sub, true));
+        children.appendChild(buildThreadNode(sub, true));
       }
 
       if (topics.length === 0 && subMods.length === 0) {
         const empty = document.createElement('div');
-        empty.style.cssText = 'padding:8px;color:#94a3b8;font-size:13px;';
+        empty.style.cssText = 'padding:6px 8px;color:#94a3b8;font-size:13px;';
         empty.textContent = 'Geen items in deze map.';
-        body.appendChild(empty);
+        children.appendChild(empty);
       }
 
-      card.append(header, body);
-      return card;
+      body.append(gutter, children);
+      node.append(header, body);
+      return node;
     };
 
     for (const mod of modules) {
-      pane.appendChild(buildModuleCard(mod, false));
+      pane.appendChild(buildThreadNode(mod, false));
     }
   }
 
