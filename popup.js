@@ -18,6 +18,10 @@ const setupCard = document.getElementById('setupCard');
 const openScheduleBtn = document.getElementById('openScheduleBtn');
 const enabledToggle = document.getElementById('enabledToggle');
 const highlightNavToggle = document.getElementById('highlightNavToggle');
+const courseSwitcherToggle = document.getElementById('courseSwitcherToggle');
+const homeSplitTabsToggle = document.getElementById('homeSplitTabsToggle');
+const homeHideDropdownsToggle = document.getElementById('homeHideDropdownsToggle');
+const homeFixFooterToggle = document.getElementById('homeFixFooterToggle');
 const renameDownloadsToggle = document.getElementById('renameDownloadsToggle');
 const contentViewModeSelect = document.getElementById('contentViewModeSelect');
 const pinNavbarToggle = document.getElementById('pinNavbarToggle');
@@ -173,6 +177,10 @@ async function init() {
     applyTheme(state.settings?.theme || 'light');
     enabledToggle.checked = state.enabled !== false;
     highlightNavToggle.checked = state.settings?.highlightActiveNav !== false;
+    courseSwitcherToggle.checked = state.settings?.courseSwitcherEnabled !== false;
+    homeSplitTabsToggle.checked = state.settings?.homeSplitTabs !== false;
+    homeHideDropdownsToggle.checked = state.settings?.homeHideDropdowns !== false;
+    homeFixFooterToggle.checked = state.settings?.homeFixFooter !== false;
     renameDownloadsToggle.checked = state.settings?.renameDownloads !== false;
     contentViewModeSelect.value = state.settings?.contentViewMode || 'ufora';
     pinNavbarToggle.checked = state.settings?.pinNavbarEnabled !== false;
@@ -243,6 +251,34 @@ highlightNavToggle.addEventListener('change', () => {
   chrome.runtime.sendMessage({
     type: 'UPDATE_SETTINGS',
     settings: { highlightActiveNav: highlightNavToggle.checked },
+  });
+});
+
+courseSwitcherToggle.addEventListener('change', () => {
+  chrome.runtime.sendMessage({
+    type: 'UPDATE_SETTINGS',
+    settings: { courseSwitcherEnabled: courseSwitcherToggle.checked },
+  });
+});
+
+homeSplitTabsToggle.addEventListener('change', () => {
+  chrome.runtime.sendMessage({
+    type: 'UPDATE_SETTINGS',
+    settings: { homeSplitTabs: homeSplitTabsToggle.checked },
+  });
+});
+
+homeHideDropdownsToggle.addEventListener('change', () => {
+  chrome.runtime.sendMessage({
+    type: 'UPDATE_SETTINGS',
+    settings: { homeHideDropdowns: homeHideDropdownsToggle.checked },
+  });
+});
+
+homeFixFooterToggle.addEventListener('change', () => {
+  chrome.runtime.sendMessage({
+    type: 'UPDATE_SETTINGS',
+    settings: { homeFixFooter: homeFixFooterToggle.checked },
   });
 });
 

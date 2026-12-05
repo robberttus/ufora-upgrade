@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Ufora+ Lessenrooster (UGent)",
-  "version": "1.0.0",
-  "description": "Toont je UGent TimeEdit-lessenrooster rechtstreeks en overzichtelijk wanneer je op Agenda klikt in Ufora.",
+  "name": "Ufora+",
+  "version": "1.1.0",
+  "description": "Verbetert je hele Ufora-ervaring aan de UGent: TimeEdit-lessenrooster, snelle vakswitcher, betere Inhoud-weergaves, header-aanpassingen en een opgeruimde homepagina.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -10,7 +10,7 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Ufora+ Lessenrooster",
+    "default_title": "Ufora+",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",
@@ -53,6 +53,16 @@
       ],
       "js": [
         "content/ufora-content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://ufora.ugent.be/d2l/home",
+        "https://ufora.ugent.be/d2l/home/*"
+      ],
+      "js": [
+        "content/ufora-home.js"
       ],
       "run_at": "document_idle"
     },

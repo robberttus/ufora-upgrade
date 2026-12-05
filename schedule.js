@@ -44,6 +44,10 @@ const appState = {
     includeUfora: true,
     highlightActiveNav: true,
     pinNavbarEnabled: true,
+    courseSwitcherEnabled: true,
+    homeSplitTabs: true,
+    homeHideDropdowns: true,
+    homeFixFooter: true,
     renameDownloads: true,
     contentViewsEnabled: true,
     contentViewMode: 'ufora',
@@ -138,6 +142,10 @@ const els = {
   settingWeekend: document.getElementById('settingWeekend'),
   settingTheme: document.getElementById('settingTheme'),
   settingHighlightActiveNav: document.getElementById('settingHighlightActiveNav'),
+  settingCourseSwitcher: document.getElementById('settingCourseSwitcher'),
+  settingHomeSplitTabs: document.getElementById('settingHomeSplitTabs'),
+  settingHomeHideDropdowns: document.getElementById('settingHomeHideDropdowns'),
+  settingHomeFixFooter: document.getElementById('settingHomeFixFooter'),
   settingRenameDownloads: document.getElementById('settingRenameDownloads'),
   settingContentViewMode: document.getElementById('settingContentViewMode'),
   settingPinNavbarEnabled: document.getElementById('settingPinNavbarEnabled'),
@@ -1192,6 +1200,10 @@ function openSettingsModal() {
       ? appState.settings.theme
       : 'light';
   els.settingHighlightActiveNav.checked = appState.settings.highlightActiveNav !== false;
+  els.settingCourseSwitcher.checked = appState.settings.courseSwitcherEnabled !== false;
+  els.settingHomeSplitTabs.checked = appState.settings.homeSplitTabs !== false;
+  els.settingHomeHideDropdowns.checked = appState.settings.homeHideDropdowns !== false;
+  els.settingHomeFixFooter.checked = appState.settings.homeFixFooter !== false;
   els.settingRenameDownloads.checked = appState.settings.renameDownloads !== false;
   els.settingContentViewMode.value = appState.settings.contentViewMode || 'ufora';
   els.settingPinNavbarEnabled.checked = appState.settings.pinNavbarEnabled !== false;
@@ -1565,6 +1577,38 @@ function bindEvents() {
     await sendMessage({
       type: 'UPDATE_SETTINGS',
       settings: { highlightActiveNav: appState.settings.highlightActiveNav },
+    });
+  });
+
+  els.settingCourseSwitcher.addEventListener('change', async () => {
+    appState.settings.courseSwitcherEnabled = els.settingCourseSwitcher.checked;
+    await sendMessage({
+      type: 'UPDATE_SETTINGS',
+      settings: { courseSwitcherEnabled: appState.settings.courseSwitcherEnabled },
+    });
+  });
+
+  els.settingHomeSplitTabs.addEventListener('change', async () => {
+    appState.settings.homeSplitTabs = els.settingHomeSplitTabs.checked;
+    await sendMessage({
+      type: 'UPDATE_SETTINGS',
+      settings: { homeSplitTabs: appState.settings.homeSplitTabs },
+    });
+  });
+
+  els.settingHomeHideDropdowns.addEventListener('change', async () => {
+    appState.settings.homeHideDropdowns = els.settingHomeHideDropdowns.checked;
+    await sendMessage({
+      type: 'UPDATE_SETTINGS',
+      settings: { homeHideDropdowns: appState.settings.homeHideDropdowns },
+    });
+  });
+
+  els.settingHomeFixFooter.addEventListener('change', async () => {
+    appState.settings.homeFixFooter = els.settingHomeFixFooter.checked;
+    await sendMessage({
+      type: 'UPDATE_SETTINGS',
+      settings: { homeFixFooter: appState.settings.homeFixFooter },
     });
   });
 

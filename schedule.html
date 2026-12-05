@@ -199,7 +199,7 @@
   <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
     <div class="modal-card settings-modal-card">
       <div class="modal-header">
-        <h2 id="settingsModalTitle" class="modal-title">Instellingen</h2>
+        <h2 id="settingsModalTitle" class="modal-title">Ufora+ Instellingen</h2>
         <button id="closeSettingsModalBtn" class="modal-close" type="button" aria-label="Sluiten">×</button>
       </div>
       <div class="modal-body settings-body">
@@ -308,6 +308,58 @@
           </div>
           <label class="switch">
             <input id="settingHighlightActiveNav" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label-row">
+              <span class="setting-label">Snelle vakswitcher op hover</span>
+              <button type="button" class="info-tip" data-tip="Toont een lijst van al je vakken + Ufora Home wanneer je met je muis over het UGent-logo of het huidig geopende vak bovenaan beweegt." aria-label="Uitleg">i</button>
+            </div>
+          </div>
+          <label class="switch">
+            <input id="settingCourseSwitcher" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label-row">
+              <span class="setting-label">Homepagina: Vakken &amp; Aankondigingen scheiden</span>
+              <button type="button" class="info-tip" data-tip="Scheidt Mijn vakken en Aankondigingen op de Ufora-homepagina in twee overzichtelijke tab-menu's." aria-label="Uitleg">i</button>
+            </div>
+          </div>
+          <label class="switch">
+            <input id="settingHomeSplitTabs" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label-row">
+              <span class="setting-label">Homepagina: Uitklapmenu's verbergen</span>
+              <button type="button" class="info-tip" data-tip="Verwijdert de overbodige uitklapmenu's en pijltjes naast widgettitels op de Ufora-homepagina." aria-label="Uitleg">i</button>
+            </div>
+          </div>
+          <label class="switch">
+            <input id="settingHomeHideDropdowns" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label-row">
+              <span class="setting-label">Homepagina: Footer fixen</span>
+              <button type="button" class="info-tip" data-tip="Zorgt ervoor dat de footer op de Ufora-homepagina altijd netjes onderaan blijft staan zonder verkeerde uitlijning." aria-label="Uitleg">i</button>
+            </div>
+          </div>
+          <label class="switch">
+            <input id="settingHomeFixFooter" type="checkbox" checked />
             <span class="slider"></span>
           </label>
         </div>

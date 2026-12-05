@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ufora+ Lessenrooster</title>
+  <title>Ufora+</title>
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
@@ -12,8 +12,8 @@
       <div class="brand">
         <img src="icons/icon48.png" alt="" class="logo" />
         <div>
-          <div class="title">Ufora+ Lessenrooster</div>
-          <div class="subtitle">UGent · TimeEdit in Ufora</div>
+          <div class="title">Ufora+</div>
+          <div class="subtitle">UGent · Betere Ufora-ervaring</div>
         </div>
       </div>
       <span id="statusBadge" class="badge">Laden...</span>
@@ -62,6 +62,50 @@
         </div>
         <label class="switch">
           <input id="highlightNavToggle" type="checkbox" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-item">
+        <div class="toggle-label-row">
+          <span class="toggle-title">Snelle vakswitcher op hover</span>
+          <button type="button" class="info-tip" data-tip="Toont een lijst van al je vakken + Home wanneer je met je muis over het UGent-logo of het huidig geopende vak bovenaan beweegt." aria-label="Uitleg">i</button>
+        </div>
+        <label class="switch">
+          <input id="courseSwitcherToggle" type="checkbox" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-item">
+        <div class="toggle-label-row">
+          <span class="toggle-title">Home: Vakken &amp; Aankondigingen</span>
+          <button type="button" class="info-tip" data-tip="Scheidt Mijn vakken en Aankondigingen op de Ufora-homepagina in twee overzichtelijke tab-menu's." aria-label="Uitleg">i</button>
+        </div>
+        <label class="switch">
+          <input id="homeSplitTabsToggle" type="checkbox" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-item">
+        <div class="toggle-label-row">
+          <span class="toggle-title">Home: Uitklapmenu's verbergen</span>
+          <button type="button" class="info-tip" data-tip="Verwijdert de overbodige uitklapmenu's en pijltjes naast widgettitels op de Ufora-homepagina." aria-label="Uitleg">i</button>
+        </div>
+        <label class="switch">
+          <input id="homeHideDropdownsToggle" type="checkbox" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-item">
+        <div class="toggle-label-row">
+          <span class="toggle-title">Home: Footer fixen</span>
+          <button type="button" class="info-tip" data-tip="Zorgt ervoor dat de footer op de Ufora-homepagina altijd netjes onderaan de pagina blijft staan zonder verkeerde uitlijning." aria-label="Uitleg">i</button>
+        </div>
+        <label class="switch">
+          <input id="homeFixFooterToggle" type="checkbox" checked />
           <span class="slider"></span>
         </label>
       </div>
