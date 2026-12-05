@@ -649,18 +649,18 @@
     );
 
     const wantedPinned = allItems.filter((it) => pinnedSet.has(it.text.toLowerCase()));
-    const headerEl = document.querySelector('header') || navContainer.parentElement || document.body;
-    const headerRect = headerEl.getBoundingClientRect();
-    const navRect = navContainer.getBoundingClientRect();
+    const headerEl = document.querySelector('header') || document.body;
+    const blueBar =
+      navContainer.closest('d2l-navigation-main-footer, .d2l-navigation-s-main-wrapper, header') ||
+      headerEl;
+    const barRect = blueBar.getBoundingClientRect();
     const maxRight =
       Math.min(
-        headerRect.right || document.documentElement.clientWidth,
-        navRect.right || document.documentElement.clientWidth,
+        barRect.width > 200 ? barRect.right : document.documentElement.clientWidth,
         document.documentElement.clientWidth
-      ) - 16;
+      ) - 24;
 
     const isOverflowing = () => {
-      if (navContainer.scrollWidth > navContainer.clientWidth + 2) return true;
       for (const ch of Array.from(navContainer.children)) {
         if (window.getComputedStyle(ch).display === 'none') continue;
         const r = ch.getBoundingClientRect();
