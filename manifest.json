@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Ufora+",
   "version": "1.1.0",
-  "description": "Verbetert je hele Ufora-ervaring aan de UGent: TimeEdit-lessenrooster, snelle vakswitcher, betere Inhoud-weergaves, header-aanpassingen en een opgeruimde homepagina.",
+  "description": "Verbetert Ufora aan de UGent: TimeEdit-lessenrooster, snelle vakswitcher, betere Inhoud-weergaves en opgeruimde homepagina.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
