@@ -1,0 +1,93 @@
+{
+  "manifest_version": 3,
+  "name": "Ufora+ Lessenrooster (UGent)",
+  "version": "1.0.0",
+  "description": "Toont je UGent TimeEdit-lessenrooster rechtstreeks en overzichtelijk wanneer je op Agenda klikt in Ufora.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Ufora+ Lessenrooster",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "storage",
+    "downloads"
+  ],
+  "host_permissions": [
+    "https://ufora.ugent.be/*",
+    "https://cloud.timeedit.net/*",
+    "https://*.timeedit.net/*",
+    "https://oasis.ugent.be/*",
+    "https://*.ugent.be/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://ufora.ugent.be/d2l/le/calendar*",
+        "https://ufora.ugent.be/d2l/le/Calendar*"
+      ],
+      "js": [
+        "content/ufora-embed.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://ufora.ugent.be/d2l/le/content/*",
+        "https://ufora.ugent.be/d2l/le/Content/*"
+      ],
+      "js": [
+        "content/ufora-content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://ufora.ugent.be/*"
+      ],
+      "js": [
+        "content/ufora-navbar.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://cloud.timeedit.net/*",
+        "https://*.timeedit.net/*",
+        "https://login.microsoftonline.com/*",
+        "https://oasis.ugent.be/*",
+        "https://lesrooster.ugent.be/*",
+        "https://timeedit.ugent.be/*"
+      ],
+      "js": [
+        "content/timeedit-detector.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "schedule.html"
+      ],
+      "matches": [
+        "https://ufora.ugent.be/*"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ufora+ Lessenrooster</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="popup">
+    <header class="header">
+      <div class="brand">
+        <img src="icons/icon48.png" alt="" class="logo" />
+        <div>
+          <div class="title">Ufora+ Lessenrooster</div>
+          <div class="subtitle">UGent · TimeEdit in Ufora</div>
+        </div>
+      </div>
+      <span id="statusBadge" class="badge">Laden...</span>
+    </header>
+
+    <!-- Volgende / huidige les -->
+    <section id="nextClassCard" class="next-card hidden">
+      <div id="nextClassLabel" class="next-label"></div>
+      <div id="nextClassTitle" class="next-title"></div>
+      <div id="nextClassTime" class="next-meta"></div>
+      <div id="nextClassLocation" class="next-location hidden"></div>
+    </section>
+
+    <!-- Komende Ufora-deadline (indien aanwezig binnen 14 dagen) -->
+    <a id="nextDeadlineCard" class="deadline-card hidden" href="#" target="_blank" rel="noopener noreferrer">
+      <div class="deadline-badge">Ufora-deadline</div>
+      <div id="nextDeadlineTitle" class="deadline-title"></div>
+      <div id="nextDeadlineMeta" class="deadline-meta"></div>
+    </a>
+
+    <!-- Niet gekoppeld kaart -->
+    <section id="setupCard" class="setup-card hidden">
+      <p class="setup-text">Koppel eenmalig je TimeEdit-link om je rooster automatisch te zien bij de <strong>Agenda</strong>-knop in Ufora.</p>
+    </section>
+
+    <button id="openScheduleBtn" class="btn-primary" type="button">
+      Open Lessenrooster
+    </button>
+
+    <div class="toggles-card">
+      <div class="toggle-item">
+        <div class="toggle-label-row">
+          <span class="toggle-title">Vervang Ufora Agenda-knop</span>
+          <button type="button" class="info-tip" data-tip="Toont je TimeEdit-lessenrooster rechtstreeks op de Agenda-pagina van Ufora." aria-label="Uitleg">i</button>
+        </div>
+        <label class="switch">
+          <input id="enabledToggle" type="checkbox" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-item">
+        <div class="toggle-label-row">
+          <span class="toggle-title">Actief menu onderstrepen</span>
+          <button type="button" class="info-tip" data-tip="Onderstreept in de blauwe Ufora-headerbalk welk menu momenteel geopend is." aria-label="Uitleg">i</button>
+        </div>
+        <label class="switch">
+          <input id="highlightNavToggle" type="checkbox" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-item">
+        <div class="toggle-label-row">
+          <span class="toggle-title">Downloaden met Ufora-naam</span>
+          <button type="button" class="info-tip" data-tip="Slaat bestanden van de Inhoud-pagina op onder de titel zoals ze op Ufora staan in plaats van de ruwe uploadnaam." aria-label="Uitleg">i</button>
+        </div>
+        <label class="switch">
+          <input id="renameDownloadsToggle" type="checkbox" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-item">
+        <div class="toggle-label-row">
+          <span class="toggle-title">Extra Inhoud-weergaves</span>
+          <button type="button" class="info-tip" data-tip="Voegt de weergaves Doorlopend en Bestandsbeheer toe bovenaan de Inhoud-pagina." aria-label="Uitleg">i</button>
+        </div>
+        <label class="switch">
+          <input id="contentViewsToggle" type="checkbox" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <details class="tools-details">
+      <summary class="tools-summary">
+        <span class="toggle-label-row">
+          <span>Vastmaken aan taakbalk</span>
+          <button type="button" class="info-tip" data-tip="Maakt gekozen items vast in de blauwe Ufora-header en verbergt ze uit het uitklapmenu. Let op: als je te veel items aanvinkt om op de header te passen, komen de overtollige items er niet meer op en blijven ze in het uitklapmenu." aria-label="Uitleg">i</button>
+        </span>
+        <span id="pinnedCountBadge" class="pinned-count"></span>
+      </summary>
+      <div class="tools-body">
+        <div class="tools-enable-row">
+          <span class="tools-enable-label">Vastmaken ingeschakeld</span>
+          <label class="switch">
+            <input id="pinNavbarToggle" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <p class="tools-desc">Selecteer welke items van Ufora-tools en van Overige tools je wilt vastmaken.</p>
+        <div id="popupToolsWrap">
+          <div class="tools-subhead">Ufora-tools</div>
+          <div id="popupUforaTools" class="tools-grid"></div>
+          <div class="tools-subhead">Overige tools</div>
+          <div id="popupOtherTools" class="tools-grid"></div>
+        </div>
+      </div>
+    </details>
+
+    <footer class="footer">
+      <a href="https://ufora.ugent.be/d2l/home" target="_blank" rel="noopener noreferrer">Ufora ↗</a>
+      <span>·</span>
+      <a href="https://oasis.ugent.be" target="_blank" rel="noopener noreferrer">Oasis ↗</a>
+      <span>·</span>
+      <a href="https://cloud.timeedit.net/ugent/web/student" target="_blank" rel="noopener noreferrer">TimeEdit ↗</a>
+    </footer>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
