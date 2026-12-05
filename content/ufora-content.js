@@ -198,6 +198,310 @@
     window.open(downloadUrl, '_blank', 'noopener');
   }
 
+  /* ==========================================================================
+     Lichte, standaard PKZIP-builder (UTF-8 + CRC-32, geen externe libraries)
+     ========================================================================== */
+
+  const CRC32_TABLE = (() => {
+    const tbl = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let k = 0; k < 8; k++) {
+        c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      }
+      tbl[i] = c >>> 0;
+    }
+    return tbl;
+  })();
+
+  function computeCrc32(bytes) {
+    let crc = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) {
+      crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  function createZipBlob(entries) {
+    const encoder = new TextEncoder();
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+
+    const now = new Date();
+    const dosTime =
+      ((now.getHours() & 0x1f) << 11) |
+      ((now.getMinutes() & 0x3f) << 5) |
+      ((now.getSeconds() >> 1) & 0x1f);
+    const dosDate =
+      (((Math.max(1980, now.getFullYear()) - 1980) & 0x7f) << 9) |
+      (((now.getMonth() + 1) & 0x0f) << 5) |
+      (now.getDate() & 0x1f);
+
+    for (const entry of entries) {
+      const nameBytes = encoder.encode(entry.path);
+      const dataBytes = entry.data instanceof Uint8Array ? entry.data : new Uint8Array(entry.data);
+      const crc = computeCrc32(dataBytes);
+      const size = dataBytes.length;
+
+      // Local File Header (30 bytes + filename)
+      const localHeader = new ArrayBuffer(30);
+      const lv = new DataView(localHeader);
+      lv.setUint32(0, 0x04034b50, true); // signature
+      lv.setUint16(4, 20, true);         // version needed (2.0)
+      lv.setUint16(6, 0x0800, true);     // UTF-8 filename flag
+      lv.setUint16(8, 0, true);          // method 0 = STORE
+      lv.setUint16(10, dosTime, true);
+      lv.setUint16(12, dosDate, true);
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, size, true);
+      lv.setUint32(22, size, true);
+      lv.setUint16(26, nameBytes.length, true);
+      lv.setUint16(28, 0, true);         // extra field len
+
+      localParts.push(new Uint8Array(localHeader), nameBytes, dataBytes);
+
+      // Central Directory Header (46 bytes + filename)
+      const centralHeader = new ArrayBuffer(46);
+      const cv = new DataView(centralHeader);
+      cv.setUint32(0, 0x02014b50, true); // signature
+      cv.setUint16(4, 20, true);         // version made by
+      cv.setUint16(6, 20, true);         // version needed
+      cv.setUint16(8, 0x0800, true);     // UTF-8 flag
+      cv.setUint16(10, 0, true);         // STORE
+      cv.setUint16(12, dosTime, true);
+      cv.setUint16(14, dosDate, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, size, true);
+      cv.setUint32(24, size, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint16(30, 0, true);
+      cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true);
+      cv.setUint16(36, 0, true);
+      cv.setUint32(38, 0, true);
+      cv.setUint32(42, offset, true);    // relative offset of local header
+
+      centralParts.push(new Uint8Array(centralHeader), nameBytes);
+      offset += 30 + nameBytes.length + size;
+    }
+
+    const centralOffset = offset;
+    let centralSize = 0;
+    for (const part of centralParts) centralSize += part.length;
+
+    // End of Central Directory Record (22 bytes)
+    const eocd = new ArrayBuffer(22);
+    const ev = new DataView(eocd);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(4, 0, true);
+    ev.setUint16(6, 0, true);
+    ev.setUint16(8, entries.length, true);
+    ev.setUint16(10, entries.length, true);
+    ev.setUint32(12, centralSize, true);
+    ev.setUint32(16, centralOffset, true);
+    ev.setUint16(20, 0, true);
+
+    return new Blob([...localParts, ...centralParts, new Uint8Array(eocd)], {
+      type: 'application/zip',
+    });
+  }
+
+  function sanitizePathSegment(name, fallback = 'item') {
+    const cleaned = (name || '')
+      .replace(/[<>:"/\\|?*\x00-\x1F]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/^[.\s]+|[.\s]+$/g, '')
+      .slice(0, 100)
+      .trim();
+    return cleaned || fallback;
+  }
+
+  function extractExt(str) {
+    if (!str || typeof str !== 'string') return '';
+    const clean = str.split('?')[0].split('#')[0];
+    const base = clean.split('/').pop().split('\\').pop() || '';
+    if (!base || /^DirectFileTopicDownload$/i.test(base)) return '';
+    const m = /(\.[a-z0-9]{1,8})$/i.exec(base);
+    return m ? m[1].toLowerCase() : '';
+  }
+
+  function parseDispositionFilename(headerVal) {
+    if (!headerVal) return '';
+    // RFC 5987: filename*=UTF-8''...
+    const star = /filename\*\s*=\s*(?:UTF-8''|utf-8'')([^;]+)/i.exec(headerVal);
+    if (star) {
+      try {
+        return decodeURIComponent(star[1].trim().replace(/^["']|["']$/g, ''));
+      } catch {
+        return star[1].trim();
+      }
+    }
+    const plain = /filename\s*=\s*"([^"]+)"|filename\s*=\s*([^;]+)/i.exec(headerVal);
+    if (plain) {
+      return (plain[1] || plain[2] || '').trim();
+    }
+    return '';
+  }
+
+  function collectDownloadableFiles(modules, folderParts = [], out = []) {
+    for (const mod of modules || []) {
+      const folderName = sanitizePathSegment(mod.Title, 'Map');
+      const nextParts = [...folderParts, folderName];
+      for (const topic of mod.Topics || []) {
+        if (getFileMeta(topic).downloadable) {
+          out.push({ topic, folderParts: nextParts });
+        }
+      }
+      if (Array.isArray(mod.Modules) && mod.Modules.length > 0) {
+        collectDownloadableFiles(mod.Modules, nextParts, out);
+      }
+    }
+    return out;
+  }
+
+  function countDownloadableInModule(mod) {
+    let count = 0;
+    for (const t of mod.Topics || []) {
+      if (getFileMeta(t).downloadable) count++;
+    }
+    for (const sub of mod.Modules || []) {
+      count += countDownloadableInModule(sub);
+    }
+    return count;
+  }
+
+  function makeUniqueZipPath(folderParts, filename, usedPaths) {
+    const ext = extractExt(filename);
+    const base = ext ? filename.slice(0, -ext.length) : filename;
+    const prefix = folderParts.length > 0 ? folderParts.join('/') + '/' : '';
+    let candidate = `${prefix}${base}${ext}`;
+    let n = 2;
+    while (usedPaths.has(candidate.toLowerCase())) {
+      candidate = `${prefix}${base} (${n++})${ext}`;
+    }
+    usedPaths.add(candidate.toLowerCase());
+    return candidate;
+  }
+
+  async function downloadFolderAsZip(folderTitle, rootModules, directTopics, buttonEl) {
+    const files = [];
+    for (const topic of directTopics || []) {
+      if (getFileMeta(topic).downloadable) {
+        files.push({ topic, folderParts: [] });
+      }
+    }
+    collectDownloadableFiles(rootModules || [], [], files);
+
+    if (files.length === 0) {
+      if (buttonEl) {
+        const orig = buttonEl.textContent;
+        buttonEl.textContent = 'Geen bestanden';
+        setTimeout(() => { buttonEl.textContent = orig; }, 1600);
+      }
+      return;
+    }
+
+    const origText = buttonEl ? buttonEl.textContent : '';
+    if (buttonEl) {
+      buttonEl.disabled = true;
+      buttonEl.textContent = `0/${files.length}...`;
+    }
+
+    const entries = [];
+    const usedPaths = new Set();
+    let completed = 0;
+    const CONCURRENCY = 4;
+    let cursor = 0;
+
+    const worker = async () => {
+      while (cursor < files.length) {
+        const item = files[cursor++];
+        const { topic, folderParts } = item;
+        const primaryUrl = getTopicDownloadUrl(topic);
+        const fallbackUrl = topic.Url ? new URL(topic.Url, window.location.origin).toString() : null;
+
+        let res = null;
+        try {
+          if (primaryUrl) {
+            res = await fetch(primaryUrl, { credentials: 'same-origin' });
+          }
+          if ((!res || !res.ok) && fallbackUrl && fallbackUrl !== primaryUrl) {
+            res = await fetch(fallbackUrl, { credentials: 'same-origin' });
+          }
+          if (res && res.ok) {
+            const buf = await res.arrayBuffer();
+            const dispName = parseDispositionFilename(res.headers.get('content-disposition'));
+            const urlFileName = (() => {
+              try {
+                const seg = new URL(topic.Url || res.url, window.location.origin).pathname.split('/').pop() || '';
+                return decodeURIComponent(seg);
+              } catch {
+                return '';
+              }
+            })();
+
+            const origFileName =
+              (dispName && !/^DirectFileTopicDownload$/i.test(dispName) ? dispName : '') ||
+              (urlFileName && !/^DirectFileTopicDownload$/i.test(urlFileName) ? urlFileName : '') ||
+              sanitizePathSegment(topic.Title, 'bestand');
+
+            let chosenFilename;
+            if (settings.renameDownloads !== false && topic.Title) {
+              const cleanTitle = sanitizePathSegment(topic.Title, 'bestand');
+              const ext = extractExt(origFileName) || extractExt(topic.Url);
+              chosenFilename =
+                ext && !cleanTitle.toLowerCase().endsWith(ext)
+                  ? cleanTitle + ext
+                  : cleanTitle;
+            } else {
+              chosenFilename = sanitizePathSegment(origFileName, 'bestand');
+            }
+
+            const zipPath = makeUniqueZipPath(folderParts, chosenFilename, usedPaths);
+            entries.push({ path: zipPath, data: new Uint8Array(buf) });
+          }
+        } catch {
+          // Sla onbereikbaar bestand over zonder de hele zip af te breken
+        } finally {
+          completed++;
+          if (buttonEl) {
+            buttonEl.textContent = `${completed}/${files.length}...`;
+          }
+        }
+      }
+    };
+
+    await Promise.all(
+      Array.from({ length: Math.min(CONCURRENCY, files.length) }, () => worker())
+    );
+
+    if (entries.length === 0) {
+      if (buttonEl) {
+        buttonEl.disabled = false;
+        buttonEl.textContent = 'Mislukt';
+        setTimeout(() => { buttonEl.textContent = origText; }, 2000);
+      }
+      return;
+    }
+
+    if (buttonEl) buttonEl.textContent = 'ZIP maken...';
+    const zipBlob = createZipBlob(entries);
+    const blobUrl = URL.createObjectURL(zipBlob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = `${sanitizePathSegment(folderTitle, 'Ufora-map')}.zip`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+
+    if (buttonEl) {
+      buttonEl.disabled = false;
+      buttonEl.textContent = origText;
+    }
+  }
+
   function countItemsRecursive(mod) {
     let count = Array.isArray(mod.Topics) ? mod.Topics.length : 0;
     if (Array.isArray(mod.Modules)) {
@@ -557,6 +861,28 @@
           font-weight: 500;
         }
 
+        .zip-btn {
+          border: 1px solid #d5dfec;
+          background: #ffffff;
+          color: #1e64c8;
+          font-size: 11.5px;
+          font-weight: 600;
+          padding: 2px 8px;
+          border-radius: 6px;
+          cursor: pointer;
+          flex-shrink: 0;
+          transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+        }
+        .zip-btn:hover {
+          background: #1e64c8;
+          border-color: #1e64c8;
+          color: #ffffff;
+        }
+        .zip-btn:disabled {
+          opacity: 0.6;
+          cursor: default;
+        }
+
         .thread-body {
           display: grid;
           grid-template-columns: 20px minmax(0, 1fr);
@@ -660,16 +986,22 @@
         .b-file { background: #f1f5f9; color: #475569; }
 
         /* Bestandsbeheer (Windows Verkenner / Teams stijl) */
+        .breadcrumbs-bar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 7px 12px;
+          background: #f8fafc;
+          border: 1px solid #e2e8f0;
+          border-radius: 9px;
+          margin-bottom: 14px;
+        }
         .breadcrumbs {
           display: flex;
           align-items: center;
           flex-wrap: wrap;
           gap: 4px;
-          padding: 8px 12px;
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
-          border-radius: 9px;
-          margin-bottom: 14px;
           font-size: 13px;
         }
         .crumb {
@@ -1057,6 +1389,21 @@
 
       header.append(toggleBtn, title, countEl);
 
+      // Download (.zip) knop direct bij de '... items' aanduider als de module bestanden bevat
+      if (countDownloadableInModule(mod) > 0) {
+        const zipBtn = document.createElement('button');
+        zipBtn.type = 'button';
+        zipBtn.className = 'zip-btn';
+        zipBtn.textContent = 'Download .zip';
+        zipBtn.title = 'Download alle bestanden in dit onderwerp als ZIP-map';
+        zipBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          downloadFolderAsZip(mod.Title || 'Onderwerp', mod.Modules || [], mod.Topics || [], zipBtn);
+        });
+        header.appendChild(zipBtn);
+      }
+
       // Reddit-stijl body: klikbare verticale streep links + inhoud rechts
       const body = document.createElement('div');
       body.className = 'thread-body';
@@ -1102,8 +1449,11 @@
   function renderExplorerPane(pane, modules) {
     pane.textContent = '';
 
-    // Broodkruimelpad
+    // Broodkruimelpad + knop om huidige map als .zip te downloaden
     const { module: currentMod, crumbs } = findModuleByPath(modules, explorerCurrentPath);
+    const bcBar = document.createElement('div');
+    bcBar.className = 'breadcrumbs-bar';
+
     const bc = document.createElement('div');
     bc.className = 'breadcrumbs';
 
@@ -1140,7 +1490,28 @@
       }
       bc.appendChild(btn);
     });
-    pane.appendChild(bc);
+    bcBar.appendChild(bc);
+
+    const subFolders = currentMod ? currentMod.Modules || [] : modules;
+    const files = currentMod ? currentMod.Topics || [] : [];
+
+    const hasAnyDownloadableHere =
+      files.some((t) => getFileMeta(t).downloadable) ||
+      subFolders.some((m) => countDownloadableInModule(m) > 0);
+
+    if (hasAnyDownloadableHere) {
+      const dlFolderBtn = document.createElement('button');
+      dlFolderBtn.type = 'button';
+      dlFolderBtn.className = 'zip-btn';
+      dlFolderBtn.textContent = 'Download map (.zip)';
+      dlFolderBtn.addEventListener('click', () => {
+        const zipTitle = currentMod ? currentMod.Title || 'Map' : document.title.split('-')[0].trim() || 'Cursusinhoud';
+        downloadFolderAsZip(zipTitle, subFolders, files, dlFolderBtn);
+      });
+      bcBar.appendChild(dlFolderBtn);
+    }
+
+    pane.appendChild(bcBar);
 
     // Zoekmodus in bestandsbeheer
     if (searchQuery) {
@@ -1155,9 +1526,6 @@
       renderExplorerTable(pane, [], matches.map((m) => ({ ...m.topic, _folderHint: m.folderPath })));
       return;
     }
-
-    const subFolders = currentMod ? currentMod.Modules || [] : modules;
-    const files = currentMod ? currentMod.Topics || [] : [];
 
     if (subFolders.length === 0 && files.length === 0) {
       const box = document.createElement('div');
@@ -1203,6 +1571,19 @@
 
       const tdAct = document.createElement('td');
       tdAct.className = 'exp-actions';
+      if (countDownloadableInModule(folder) > 0) {
+        const zipBtn = document.createElement('button');
+        zipBtn.type = 'button';
+        zipBtn.className = 'zip-btn';
+        zipBtn.style.marginRight = '6px';
+        zipBtn.textContent = 'Download .zip';
+        zipBtn.title = 'Download deze map inclusief submappen als ZIP';
+        zipBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          downloadFolderAsZip(folder.Title || 'Map', folder.Modules || [], folder.Topics || [], zipBtn);
+        });
+        tdAct.appendChild(zipBtn);
+      }
       const openBtn = document.createElement('button');
       openBtn.type = 'button';
       openBtn.className = 'btn';
