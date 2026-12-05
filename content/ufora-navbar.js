@@ -12,7 +12,9 @@
   const OTHER_TOOLS_REGEX = /^overige\s*tools$|^other\s*tools$|^more\s*tools$/i;
 
   let pinnedTools = [];
+  let hiddenCourseHeaderItems = [];
   let cachedDiscovered = { uforaTools: [], otherTools: [] };
+  let cachedHeaderItems = { home: [], course: [] };
   let pinNavbarEnabled = true;
   let highlightActiveNav = true;
   let courseSwitcherEnabled = true;
@@ -317,6 +319,64 @@
     return wrapper;
   }
 
+  function persistDiscoveredCourseHeaderItems(names) {
+    const prev = Array.isArray(cachedHeaderItems.course) ? cachedHeaderItems.course : [];
+    const seen = new Set(prev.map((x) => x.toLowerCase()));
+    const next = [...prev];
+    for (const name of names) {
+      const clean = (name || '').trim();
+      if (!clean || seen.has(clean.toLowerCase())) continue;
+      seen.add(clean.toLowerCase());
+      next.push(clean);
+    }
+    if (next.length !== prev.length) {
+      cachedHeaderItems = { ...cachedHeaderItems, course: next };
+      try {
+        if (chrome?.runtime?.id) {
+          chrome.storage.local.set({ discoveredHeaderItems: cachedHeaderItems });
+        }
+      } catch {
+        // Negeer
+      }
+    }
+  }
+
+  function applyCourseHeaderVisibility(navContainer) {
+    if (!navContainer || isOnUforaHome()) return;
+
+    const hiddenSet = new Set(
+      (hiddenCourseHeaderItems || []).map((x) => String(x || '').trim().toLowerCase()).filter(Boolean)
+    );
+    const discovered = [];
+
+    for (const child of Array.from(navContainer.children)) {
+      if (!child.classList?.contains('d2l-navigation-s-item')) continue;
+      // Herstel eerst een eventueel eerder door de gebruiker verborgen item (tenzij door pinning al leeg verborgen)
+      if (child.getAttribute('data-ufora-plus-user-hidden') === '1') {
+        child.style.removeProperty('display');
+        child.removeAttribute('data-ufora-plus-user-hidden');
+      }
+
+      const labelEl =
+        child.querySelector('.d2l-navigation-s-group-text') ||
+        child.querySelector('a.d2l-navigation-s-link') ||
+        child.querySelector('a[href]') ||
+        child.querySelector('button');
+      const label = (labelEl?.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!label) continue;
+
+      discovered.push(label);
+      if (hiddenSet.has(label.toLowerCase())) {
+        child.style.setProperty('display', 'none', 'important');
+        child.setAttribute('data-ufora-plus-user-hidden', '1');
+      }
+    }
+
+    if (discovered.length > 0) {
+      persistDiscoveredCourseHeaderItems(discovered);
+    }
+  }
+
   function renderPinnedItems() {
     const { uforaGroup, otherGroup } = findNavbarDropdownGroups();
     if (!uforaGroup && !otherGroup) {
@@ -362,6 +422,7 @@
     restoreAllDropdownItems(otherGroup, otherItems);
 
     if (pinnedSet.size === 0) {
+      applyCourseHeaderVisibility(navContainer);
       applyActiveHighlight(navContainer, uforaGroup, otherGroup, uforaItems, otherItems);
       return;
     }
@@ -459,6 +520,7 @@
       }
     }
 
+    applyCourseHeaderVisibility(navContainer);
     applyActiveHighlight(navContainer, uforaGroup, otherGroup, uforaItems, otherItems);
   }
 
@@ -920,11 +982,23 @@
     try {
       if (!chrome?.runtime?.id) return;
       chrome.storage.local.get(
-        ['pinnedNavbarTools', 'discoveredTools', 'settings', 'cachedCourses', 'coursesCachedAt'],
+        [
+          'pinnedNavbarTools',
+          'hiddenCourseHeaderItems',
+          'discoveredTools',
+          'discoveredHeaderItems',
+          'settings',
+          'cachedCourses',
+          'coursesCachedAt',
+        ],
         (data) => {
           if (chrome.runtime.lastError) return;
           pinnedTools = Array.isArray(data.pinnedNavbarTools) ? data.pinnedNavbarTools : [];
+          hiddenCourseHeaderItems = Array.isArray(data.hiddenCourseHeaderItems)
+            ? data.hiddenCourseHeaderItems
+            : [];
           cachedDiscovered = data.discoveredTools || { uforaTools: [], otherTools: [] };
+          cachedHeaderItems = data.discoveredHeaderItems || { home: [], course: [] };
           pinNavbarEnabled = data.settings?.pinNavbarEnabled !== false;
           highlightActiveNav = data.settings?.highlightActiveNav !== false;
           courseSwitcherEnabled = data.settings?.courseSwitcherEnabled !== false;
@@ -959,6 +1033,12 @@
         if (changes.pinnedNavbarTools) {
           pinnedTools = Array.isArray(changes.pinnedNavbarTools.newValue)
             ? changes.pinnedNavbarTools.newValue
+            : [];
+          shouldRerender = true;
+        }
+        if (changes.hiddenCourseHeaderItems) {
+          hiddenCourseHeaderItems = Array.isArray(changes.hiddenCourseHeaderItems.newValue)
+            ? changes.hiddenCourseHeaderItems.newValue
             : [];
           shouldRerender = true;
         }

@@ -1,6 +1,11 @@
 import { parseIcs, generateDemoEvents } from './lib/ics-parser.js';
 import { hydrateUforaEvents, generateDemoUforaEvents } from './lib/ufora-api.js';
-import { DEFAULT_UFORA_TOOLS, mergeToolLists } from './lib/ufora-tools.js';
+import {
+  DEFAULT_UFORA_TOOLS,
+  DEFAULT_HOME_HEADER_ITEMS,
+  DEFAULT_COURSE_HEADER_ITEMS,
+  mergeToolLists,
+} from './lib/ufora-tools.js';
 
 const DAY_NAMES = ['Zo', 'Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za'];
 const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
@@ -31,9 +36,14 @@ const pinnedCountBadge = document.getElementById('pinnedCountBadge');
 const popupUforaTools = document.getElementById('popupUforaTools');
 const popupOtherTools = document.getElementById('popupOtherTools');
 const popupHomeTools = document.getElementById('popupHomeTools');
+const hiddenHeaderCountBadge = document.getElementById('hiddenHeaderCountBadge');
+const popupHomeHeaderItems = document.getElementById('popupHomeHeaderItems');
+const popupCourseHeaderItems = document.getElementById('popupCourseHeaderItems');
 
 let currentPinnedTools = [];
 let currentPinnedHomeTools = [];
+let currentHiddenHomeHeader = [];
+let currentHiddenCourseHeader = [];
 
 function formatTime(d) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -126,6 +136,54 @@ function updatePinnedCount() {
   pinnedCountBadge.textContent = n > 0 ? `${n} vastgemaakt ▾` : 'Kies ▾';
 }
 
+function updateHiddenHeaderCount() {
+  if (!hiddenHeaderCountBadge) return;
+  const n = currentHiddenHomeHeader.length + currentHiddenCourseHeader.length;
+  hiddenHeaderCountBadge.textContent = n > 0 ? `${n} verborgen ▾` : 'Alles zichtbaar ▾';
+}
+
+function renderPopupHeaderVisibilityList(container, names, isHome) {
+  if (!container) return;
+  container.textContent = '';
+  const getHidden = () => (isHome ? currentHiddenHomeHeader : currentHiddenCourseHeader);
+  const setHidden = (next) => {
+    if (isHome) currentHiddenHomeHeader = next;
+    else currentHiddenCourseHeader = next;
+  };
+  const hiddenSet = new Set(getHidden().map((x) => x.toLowerCase()));
+
+  for (const name of names) {
+    const lbl = document.createElement('label');
+    lbl.className = 'popup-tool-check';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    // Aangevinkt = getoond, uitgevinkt = verborgen
+    cb.checked = !hiddenSet.has(name.toLowerCase());
+    cb.addEventListener('change', () => {
+      const key = name.toLowerCase();
+      let list = getHidden();
+      if (cb.checked) {
+        list = list.filter((x) => x.toLowerCase() !== key);
+      } else if (!list.some((x) => x.toLowerCase() === key)) {
+        list = [...list, name];
+      }
+      setHidden(list);
+      updateHiddenHeaderCount();
+      chrome.runtime.sendMessage({
+        type: 'UPDATE_HIDDEN_HEADER_ITEMS',
+        ...(isHome
+          ? { hiddenHomeHeaderItems: currentHiddenHomeHeader }
+          : { hiddenCourseHeaderItems: currentHiddenCourseHeader }),
+      });
+    });
+    const sp = document.createElement('span');
+    sp.textContent = name;
+    sp.title = name;
+    lbl.append(cb, sp);
+    container.appendChild(lbl);
+  }
+}
+
 function renderPopupToolList(container, names, emptyText = '', isHome = false) {
   if (!container) return;
   container.textContent = '';
@@ -207,8 +265,16 @@ async function init() {
 
     currentPinnedTools = Array.isArray(state.pinnedNavbarTools) ? state.pinnedNavbarTools : [];
     currentPinnedHomeTools = Array.isArray(state.pinnedHomeTools) ? state.pinnedHomeTools : [];
+    currentHiddenHomeHeader = Array.isArray(state.hiddenHomeHeaderItems)
+      ? state.hiddenHomeHeaderItems
+      : [];
+    currentHiddenCourseHeader = Array.isArray(state.hiddenCourseHeaderItems)
+      ? state.hiddenCourseHeaderItems
+      : [];
     const disc = state.discoveredTools || { uforaTools: [], otherTools: [], homeTools: [] };
+    const discHdr = state.discoveredHeaderItems || { home: [], course: [] };
     updatePinnedCount();
+    updateHiddenHeaderCount();
     renderPopupToolList(popupUforaTools, mergeToolLists(DEFAULT_UFORA_TOOLS, disc.uforaTools || []));
     renderPopupToolList(
       popupOtherTools,
@@ -220,6 +286,16 @@ async function init() {
       mergeToolLists([], disc.homeTools || []),
       'Open de Ufora-homepagina om items uit Andere te laden.',
       true
+    );
+    renderPopupHeaderVisibilityList(
+      popupHomeHeaderItems,
+      mergeToolLists(DEFAULT_HOME_HEADER_ITEMS, discHdr.home || []),
+      true
+    );
+    renderPopupHeaderVisibilityList(
+      popupCourseHeaderItems,
+      mergeToolLists(DEFAULT_COURSE_HEADER_ITEMS, discHdr.course || []),
+      false
     );
 
     if (state.icalUrl) {

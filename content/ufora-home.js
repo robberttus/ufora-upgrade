@@ -4,6 +4,7 @@
   const HOME_NAV_ATTR = 'data-ufora-plus-home-nav';
   const HOME_ACTIVE_ATTR = 'data-ufora-plus-home-active';
   const HOME_HIDDEN_NAV_ATTR = 'data-ufora-plus-home-hidden-nav';
+  const USER_HIDDEN_ATTR = 'data-ufora-plus-user-hidden';
   const ANDERE_MENU_ID = 'ufora-plus-andere-menu';
   const BLUE_FOOTER_ID = 'ufora-plus-blue-footer';
   const STYLE_HOME_ID = 'ufora-plus-home-style';
@@ -21,7 +22,9 @@
   };
 
   let pinnedHomeTools = [];
+  let hiddenHomeHeaderItems = [];
   let cachedDiscovered = { uforaTools: [], otherTools: [], homeTools: [] };
+  let cachedHeaderItems = { home: [], course: [] };
   let activeTab = 'courses'; // 'courses' | 'announcements'
   let syncTimer = null;
 
@@ -76,35 +79,57 @@
       document.querySelector('.d2l-page-main') ||
       document.body;
     if (!homepage) {
-      return { homepage: null, coursesWidget: null, announcementsWidget: null, footerBlocks: [] };
+      return {
+        homepage: null,
+        coursesWidget: null,
+        announcementsWidget: null,
+        linksWidget: null,
+        footerBlocks: [],
+      };
     }
 
     const widgets = Array.from(homepage.querySelectorAll('.d2l-widget'));
     let coursesWidget = null;
     let announcementsWidget = null;
+    let linksWidget = null;
     const footerBlocks = [];
 
     for (const w of widgets) {
       const title = getWidgetHeadingText(w).toLowerCase();
       const textSample = (w.textContent || '').toLowerCase();
 
-      // Detecteer "Mijn vakken" / Courses widget
+      // Detecteer "Mijn cursussen" / "Mijn vakken" widget
       if (
         !coursesWidget &&
         (w.querySelector('d2l-my-courses, d2l-my-courses-container, d2l-enrollments, [class*="my-courses"]') ||
-          /\b(mijn\s+vakken|vakken|my\s+courses|courses|opleidingsonderdelen)\b/i.test(title))
+          /\b(mijn\s+cursussen|mijn\s+vakken|cursussen|vakken|my\s+courses|courses|opleidingsonderdelen)\b/i.test(
+            title
+          ))
       ) {
         coursesWidget = w;
         continue;
       }
 
-      // Detecteer "Aankondigingen" / Announcements widget
+      // Detecteer "Aankondigingen" widget
       if (
         !announcementsWidget &&
         (w.querySelector('a[href*="/d2l/lms/news/"], .d2l-news-list, [id*="news"]') ||
           /\b(aankondigingen|announcements|nieuws|mededelingen)\b/i.test(title))
       ) {
         announcementsWidget = w;
+        continue;
+      }
+
+      // Detecteer de verticale UGent-links widget ("Wegwijs voor studenten", "Onderwijstools en lesopnames", ...)
+      if (
+        !linksWidget &&
+        (/wegwijs\s+voor\s+studenten/i.test(textSample) ||
+          /onderwijstools\s+en\s+lesopnames/i.test(textSample) ||
+          (/inschrijven\s+in\s+cursus/i.test(textSample) &&
+            /uitschrijven\s+uit\s+cursus/i.test(textSample)) ||
+          /archief\s+ufora-aankondigingen/i.test(textSample))
+      ) {
+        linksWidget = w;
         continue;
       }
 
@@ -136,7 +161,6 @@
       if (!footerBlocks.includes(el)) footerBlocks.push(el);
     }
 
-    // Zoek eventuele losse div met "Mogelijk gemaakt door" onderaan body
     for (const child of Array.from(document.body.children)) {
       if (child.id === BLUE_FOOTER_ID || child.id === ANDERE_MENU_ID) continue;
       if (child.tagName === 'HEADER' || child.tagName === 'SCRIPT' || child.tagName === 'STYLE') continue;
@@ -146,7 +170,7 @@
       }
     }
 
-    return { homepage, coursesWidget, announcementsWidget, footerBlocks };
+    return { homepage, coursesWidget, announcementsWidget, linksWidget, footerBlocks };
   }
 
   /* ==========================================================================
@@ -303,23 +327,39 @@
      2. Blauwe homepagina-header: Vakken, Aankondigingen, Agenda, Andere
      ========================================================================== */
 
+  /**
+   * Zoekt de EXACTE directe parent van de `.d2l-navigation-s-item` elementen in de blauwe header,
+   * zodat we nooit een buitenste wrapper per ongeluk verbergen.
+   */
   function findHomeNavContainer() {
     const header = document.querySelector('header') || document.body;
     if (!header) return null;
 
-    const wrapper = queryAllDeep(header, '.d2l-navigation-s-main-wrapper')[0];
-    if (wrapper) return wrapper;
+    const allItems = queryAllDeep(header, '.d2l-navigation-s-item');
+    for (const item of allItems) {
+      if (item.getAttribute(HOME_NAV_ATTR) === '1') continue;
+      if (item.parentElement) return item.parentElement;
+    }
 
-    const firstItem = queryAllDeep(header, '.d2l-navigation-s-item')[0];
-    return firstItem?.parentElement || null;
+    // Fallback: zoek via een bekende link (Agenda) in de header
+    const agendaLink = queryAllDeep(header, 'a[href*="/d2l/le/calendar"]')[0];
+    if (agendaLink) {
+      const item = agendaLink.closest('.d2l-navigation-s-item') || agendaLink.parentElement;
+      if (item?.parentElement) return item.parentElement;
+    }
+
+    return null;
   }
 
-  function getNavGroupLabel(itemEl) {
+  function getNavItemLabel(itemEl) {
+    const directBtn = itemEl.querySelector('.up-home-andere-btn span');
+    if (directBtn) return (directBtn.textContent || '').replace(/\s+/g, ' ').trim();
     const labelEl =
       itemEl.querySelector('.d2l-navigation-s-group-text') ||
+      itemEl.querySelector('a.d2l-navigation-s-link') ||
+      itemEl.querySelector('a[href]') ||
       itemEl.querySelector('.d2l-dropdown-opener') ||
-      itemEl.querySelector('button') ||
-      itemEl.querySelector('span');
+      itemEl.querySelector('button');
     return (labelEl?.textContent || '').replace(/\s+/g, ' ').trim();
   }
 
@@ -369,6 +409,7 @@
     }
     if (next.length !== prev.length) {
       cachedDiscovered = {
+        ...cachedDiscovered,
         uforaTools: cachedDiscovered.uforaTools || [],
         otherTools: cachedDiscovered.otherTools || [],
         homeTools: next,
@@ -383,11 +424,38 @@
     }
   }
 
+  function persistDiscoveredHomeHeaderItems(names) {
+    const prev = Array.isArray(cachedHeaderItems.home) ? cachedHeaderItems.home : [];
+    const seen = new Set(prev.map((x) => x.toLowerCase()));
+    const next = [...prev];
+    for (const name of names) {
+      const clean = (name || '').trim();
+      if (!clean || seen.has(clean.toLowerCase())) continue;
+      seen.add(clean.toLowerCase());
+      next.push(clean);
+    }
+    if (next.length !== prev.length) {
+      cachedHeaderItems = {
+        ...cachedHeaderItems,
+        home: next,
+      };
+      try {
+        if (chrome?.runtime?.id) {
+          chrome.storage.local.set({ discoveredHeaderItems: cachedHeaderItems });
+        }
+      } catch {
+        // Negeer
+      }
+    }
+  }
+
   function buildNavLinkItem(text, href, target, templateItem, onClick = null) {
     if (templateItem) {
       const clone = templateItem.cloneNode(true);
       clone.setAttribute(HOME_NAV_ATTR, '1');
       clone.removeAttribute('id');
+      clone.removeAttribute(USER_HIDDEN_ATTR);
+      clone.style.removeProperty('display');
       const anchor = clone.querySelector('a') || (clone.tagName === 'A' ? clone : null);
       if (anchor) {
         anchor.removeAttribute('data-ufora-plus-active');
@@ -586,6 +654,34 @@
     showWidget.style.removeProperty('display');
   }
 
+  function applyHomeHeaderVisibility(navContainer) {
+    const hiddenSet = new Set(
+      (hiddenHomeHeaderItems || []).map((x) => String(x || '').trim().toLowerCase()).filter(Boolean)
+    );
+    const discoveredNames = [];
+
+    for (const child of Array.from(navContainer.children)) {
+      // Sla originele dropdowns over die al door "Andere" vervangen zijn
+      if (child.getAttribute(HOME_HIDDEN_NAV_ATTR) === '1') continue;
+
+      const label = getNavItemLabel(child);
+      if (!label) continue;
+      discoveredNames.push(label);
+
+      if (hiddenSet.has(label.toLowerCase())) {
+        child.style.setProperty('display', 'none', 'important');
+        child.setAttribute(USER_HIDDEN_ATTR, '1');
+      } else if (child.getAttribute(USER_HIDDEN_ATTR) === '1') {
+        child.style.removeProperty('display');
+        child.removeAttribute(USER_HIDDEN_ATTR);
+      }
+    }
+
+    if (discoveredNames.length > 0) {
+      persistDiscoveredHomeHeaderItems(discoveredNames);
+    }
+  }
+
   function applyHomeHeader(homepage, coursesWidget, announcementsWidget) {
     ensureHomeStyles();
     closeAndereMenu();
@@ -593,35 +689,45 @@
     const navContainer = findHomeNavContainer();
     if (!navContainer) return;
 
-    // 1. Verwijder eerder geïnjecteerde home-nav items en herstel verborgen dropdowns
+    // 1. Verwijder eerder geïnjecteerde home-nav items en herstel verborgen items
     navContainer.querySelectorAll(`[${HOME_NAV_ATTR}="1"]`).forEach((el) => el.remove());
     navContainer.querySelectorAll(`[${HOME_HIDDEN_NAV_ATTR}="1"]`).forEach((el) => {
       el.style.removeProperty('display');
       el.removeAttribute(HOME_HIDDEN_NAV_ATTR);
     });
+    navContainer.querySelectorAll(`[${USER_HIDDEN_ATTR}="1"]`).forEach((el) => {
+      el.style.removeProperty('display');
+      el.removeAttribute(USER_HIDDEN_ATTR);
+    });
 
-    // 2. Identificeer originele items in de blauwe homepagina-header (Ufora ▾, Agenda, UGent ▾)
-    const originalChildren = Array.from(navContainer.children).filter(
-      (c) => c.getAttribute(HOME_NAV_ATTR) !== '1'
+    // 2. Identificeer ENKEL echte directe `.d2l-navigation-s-item` kinderen in de blauwe header
+    const originalItems = Array.from(navContainer.children).filter(
+      (c) => c.getAttribute(HOME_NAV_ATTR) !== '1' && c.classList?.contains('d2l-navigation-s-item')
     );
 
     let templateItem = null;
     const dropdownGroups = [];
 
-    for (const child of originalChildren) {
-      const hasDropdown = Boolean(
-        child.querySelector('d2l-dropdown, d2l-menu, .d2l-navigation-s-group-text, d2l-navigation-s-group') ||
-          child.tagName.toLowerCase() === 'd2l-dropdown'
+    for (const item of originalItems) {
+      const hasDirectNavLink = Boolean(
+        item.querySelector(':scope > a.d2l-navigation-s-link, :scope > a[href]')
       );
+      const hasDropdown =
+        !hasDirectNavLink &&
+        Boolean(
+          item.querySelector(
+            'd2l-dropdown, d2l-menu, .d2l-navigation-s-group-text, d2l-navigation-s-group'
+          )
+        );
+
       if (hasDropdown) {
-        dropdownGroups.push(child);
-      } else if (!templateItem) {
-        const a = child.querySelector('a.d2l-navigation-s-link, a[href]');
-        if (a) templateItem = child;
+        dropdownGroups.push(item);
+      } else if (!templateItem && item.querySelector('a.d2l-navigation-s-link, a[href]')) {
+        templateItem = item;
       }
     }
 
-    // Verzamel alle items uit de 2 originele uitklapmenu's (Ufora & UGent)
+    // Verzamel alle items uit de originele uitklapmenu's (Ufora & UGent)
     const mergedItems = [];
     const seenKeys = new Set();
     for (const grp of dropdownGroups) {
@@ -692,7 +798,6 @@
         return false;
       };
 
-      // Reserveer ruimte voor "Andere ▾" en pin items één voor één zolang ze passen
       const pinnedKeys = new Set();
       const pinnedNodes = [];
 
@@ -706,7 +811,6 @@
         pinnedKeys.add(key);
         pinnedNodes.push({ key, wrapper });
 
-        // Test inclusief eventuele Andere-knop (ongeveer 90px marge als er nog items overblijven)
         if (isOverflowing()) {
           wrapper.remove();
           pinnedKeys.delete(key);
@@ -720,13 +824,11 @@
         const andereEl = buildAndereDropdownItem(remaining, templateItem);
         navContainer.appendChild(andereEl);
 
-        // Als Andere-knop net niet meer past door het laatste vastgemaakte item, schuif dat terug
         while (pinnedNodes.length > 0 && isOverflowing()) {
           const last = pinnedNodes.pop();
           last.wrapper.remove();
           pinnedKeys.delete(last.key);
         }
-        // Herbouw Andere-knop als er items zijn teruggestopt
         const finalRemaining = mergedItems.filter((it) => !pinnedKeys.has(it.text.toLowerCase()));
         if (finalRemaining.length !== remaining.length) {
           andereEl.remove();
@@ -734,10 +836,13 @@
         }
       }
     }
+
+    // 5. Pas zichtbaarheid toe op basis van de gebruikersinstelling (aangevinkte header-items)
+    applyHomeHeaderVisibility(navContainer);
   }
 
   /* ==========================================================================
-     3. Volledige blauwe homepagina-footer zonder scrollbar
+     3. Volledige blauwe homepagina-footer zonder scrollbar (+ Wegwijs-links horizontaal)
      ========================================================================== */
 
   function extractFooterLinks(footerBlocks) {
@@ -770,7 +875,27 @@
     return links;
   }
 
-  function applyFooterFix(footerBlocks) {
+  function extractQuickLinksWidget(linksWidget) {
+    if (!linksWidget) return [];
+    const out = [];
+    const seen = new Set();
+    const anchors = queryAllDeep(linksWidget, 'a[href]');
+    for (const a of anchors) {
+      const text = (a.textContent || '').replace(/\s+/g, ' ').trim();
+      const href = a.getAttribute('href') || '';
+      const target = a.getAttribute('target') || '';
+      if (!text || !href || href.startsWith('#') || href.startsWith('javascript:')) continue;
+      // Privacyverklaring staat al in de onderste rij van de footer; niet dubbel tonen
+      if (/^privacyverklaring$/i.test(text)) continue;
+      const key = text.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ text, href, target });
+    }
+    return out;
+  }
+
+  function applyFooterFix(homepage, linksWidget, footerBlocks) {
     const existingStyle = document.getElementById(STYLE_FOOTER_ID);
     const existingBlueFooter = document.getElementById(BLUE_FOOTER_ID);
 
@@ -785,13 +910,21 @@
     }
 
     const links = extractFooterLinks(footerBlocks);
+    const quickLinks = extractQuickLinksWidget(linksWidget);
 
-    // Verberg de oude gebroken footer-widget(s) met scrollbar en losse D2L-balk
-    for (const block of footerBlocks || []) {
+    const blocksToHide = [...(footerBlocks || [])];
+    if (linksWidget) blocksToHide.push(linksWidget);
+
+    for (const block of blocksToHide) {
       block.style.setProperty('display', 'none', 'important');
       block.setAttribute('data-ufora-plus-footer-hidden', '1');
 
-      // Als de parent .homepage-row nu volledig leeg is, verberg die rij ook zodat er geen witruimte overblijft
+      const col = findColumnWrapper(block, homepage);
+      if (col && !hasOtherVisibleWidgets(col, block)) {
+        col.style.setProperty('display', 'none', 'important');
+        col.setAttribute('data-ufora-plus-footer-hidden', '1');
+      }
+
       const row = block.closest('.homepage-row');
       if (row && !row.querySelector('.d2l-widget:not([data-ufora-plus-footer-hidden="1"])')) {
         row.style.setProperty('display', 'none', 'important');
@@ -826,18 +959,46 @@
           background: #1e64c8 !important;
           color: #ffffff !important;
           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-          padding: 20px 32px !important;
+          padding: 18px 32px !important;
           overflow: hidden !important;
         }
 
-        #${BLUE_FOOTER_ID} .up-ft-inner {
+        #${BLUE_FOOTER_ID} .up-ft-wrap {
           max-width: 1200px;
           margin: 0 auto;
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+        }
+
+        #${BLUE_FOOTER_ID} .up-ft-quicklinks {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 8px 22px;
+          padding-bottom: 12px;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+          font-size: 13px;
+        }
+
+        #${BLUE_FOOTER_ID} .up-ft-quicklinks a {
+          color: rgba(255, 255, 255, 0.94) !important;
+          text-decoration: none !important;
+          font-weight: 500;
+          white-space: nowrap;
+        }
+
+        #${BLUE_FOOTER_ID} .up-ft-quicklinks a:hover {
+          color: #ffffff !important;
+          text-decoration: underline !important;
+        }
+
+        #${BLUE_FOOTER_ID} .up-ft-inner {
           display: flex;
           flex-wrap: wrap;
           align-items: center;
           justify-content: space-between;
-          gap: 16px 24px;
+          gap: 14px 24px;
         }
 
         #${BLUE_FOOTER_ID} .up-ft-socials {
@@ -895,47 +1056,74 @@
       (document.head || document.documentElement).appendChild(style);
     }
 
-    if (!existingBlueFooter) {
-      const footer = document.createElement('footer');
-      footer.id = BLUE_FOOTER_ID;
-      footer.setAttribute('aria-label', 'Universiteit Gent footer');
-      footer.innerHTML = `
-        <div class="up-ft-inner">
-          <div class="up-ft-socials">
-            <a class="up-ft-social" href="${links.facebook}" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
-              <svg viewBox="0 0 24 24"><path d="M14 9h3V6h-3c-2.2 0-4 1.8-4 4v2H7v3h3v6h3v-6h3l1-3h-4v-2c0-.6.4-1 1-1z"/></svg>
-            </a>
-            <a class="up-ft-social" href="${links.twitter}" target="_blank" rel="noopener noreferrer" aria-label="X / Twitter">
-              <svg viewBox="0 0 24 24"><path d="M22 5.8c-.7.3-1.5.5-2.4.6.9-.5 1.5-1.3 1.8-2.3-.8.5-1.7.8-2.6 1a4.1 4.1 0 0 0-7 3.7A11.7 11.7 0 0 1 3.4 4.5a4.1 4.1 0 0 0 1.3 5.5c-.7 0-1.3-.2-1.9-.5v.1a4.1 4.1 0 0 0 3.3 4c-.6.2-1.2.2-1.9.1a4.1 4.1 0 0 0 3.8 2.8A8.3 8.3 0 0 1 2 18.2 11.7 11.7 0 0 0 8.3 20c7.6 0 11.7-6.3 11.7-11.7v-.5c.8-.6 1.5-1.3 2-2z"/></svg>
-            </a>
-            <a class="up-ft-social" href="${links.linkedin}" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
-              <svg viewBox="0 0 24 24"><path d="M6.9 8.5H3.6V19h3.3V8.5zM5.2 3.5a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8zM20.4 12.7c0-2.9-1.5-4.4-3.8-4.4-1.7 0-2.6.9-3 1.6V8.5h-3.3V19h3.3v-5.5c0-1.4.3-2.8 2-2.8s1.7 1.6 1.7 2.9V19h3.3v-6.3z"/></svg>
-            </a>
-            <a class="up-ft-social" href="${links.youtube}" target="_blank" rel="noopener noreferrer" aria-label="YouTube">
-              <svg viewBox="0 0 24 24"><path d="M21.6 7.2a2.7 2.7 0 0 0-1.9-1.9C18 4.8 12 4.8 12 4.8s-6 0-7.7.5a2.7 2.7 0 0 0-1.9 1.9A28 28 0 0 0 2 12a28 28 0 0 0 .4 4.8 2.7 2.7 0 0 0 1.9 1.9c1.7.5 7.7.5 7.7.5s6 0 7.7-.5a2.7 2.7 0 0 0 1.9-1.9A28 28 0 0 0 22 12a28 28 0 0 0-.4-4.8zM10 15.2V8.8L15.5 12 10 15.2z"/></svg>
-            </a>
-            <a class="up-ft-social" href="${links.instagram}" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
-              <svg viewBox="0 0 24 24"><path d="M12 7.2A4.8 4.8 0 1 0 16.8 12 4.8 4.8 0 0 0 12 7.2zm0 7.9A3.1 3.1 0 1 1 15.1 12 3.1 3.1 0 0 1 12 15.1zm6.1-8.1a1.1 1.1 0 1 1-1.1-1.1 1.1 1.1 0 0 1 1.1 1.1zM12 2.2c-2.7 0-3 0-4.1.1a7.3 7.3 0 0 0-2.4.5 4.9 4.9 0 0 0-1.8 1.1 4.9 4.9 0 0 0-1.1 1.8 7.3 7.3 0 0 0-.5 2.4C2 9 2 9.3 2 12s0 3 .1 4.1a7.3 7.3 0 0 0 .5 2.4 4.9 4.9 0 0 0 1.1 1.8 4.9 4.9 0 0 0 1.8 1.1 7.3 7.3 0 0 0 2.4.5c1.1.1 1.4.1 4.1.1s3 0 4.1-.1a7.3 7.3 0 0 0 2.4-.5 4.9 4.9 0 0 0 1.8-1.1 4.9 4.9 0 0 0 1.1-1.8 7.3 7.3 0 0 0 .5-2.4c.1-1.1.1-1.4.1-4.1s0-3-.1-4.1a7.3 7.3 0 0 0-.5-2.4 4.9 4.9 0 0 0-1.1-1.8 4.9 4.9 0 0 0-1.8-1.1 7.3 7.3 0 0 0-2.4-.5C15 2.2 14.7 2.2 12 2.2zm0 1.8c2.6 0 2.9 0 4 .1a5.4 5.4 0 0 1 1.8.3 3.2 3.2 0 0 1 1.9 1.9 5.4 5.4 0 0 1 .3 1.8c.1 1.1.1 1.4.1 4s0 2.9-.1 4a5.4 5.4 0 0 1-.3 1.8 3.2 3.2 0 0 1-1.9 1.9 5.4 5.4 0 0 1-1.8.3c-1.1.1-1.4.1-4 .1s-2.9 0-4-.1a5.4 5.4 0 0 1-1.8-.3 3.2 3.2 0 0 1-1.9-1.9 5.4 5.4 0 0 1-.3-1.8c-.1-1.1-.1-1.4-.1-4s0-2.9.1-4a5.4 5.4 0 0 1 .3-1.8 3.2 3.2 0 0 1 1.9-1.9 5.4 5.4 0 0 1 1.8-.3c1.1-.1 1.4-.1 4-.1z"/></svg>
-            </a>
-          </div>
-          <div class="up-ft-links">
-            <a href="${links.privacy}" target="_blank" rel="noopener noreferrer">Privacyverklaring</a>
-            <a href="${links.helpdesk}" target="_blank" rel="noopener noreferrer">Ufora helpdesk</a>
-            <span class="up-ft-copy">© Universiteit Gent</span>
-          </div>
-        </div>
-      `;
-      document.body.appendChild(footer);
+    const sig = JSON.stringify({ links, quickLinks });
+    if (existingBlueFooter && existingBlueFooter.dataset.sig === sig) return;
+    if (existingBlueFooter) existingBlueFooter.remove();
+
+    const footer = document.createElement('footer');
+    footer.id = BLUE_FOOTER_ID;
+    footer.dataset.sig = sig;
+    footer.setAttribute('aria-label', 'Universiteit Gent footer');
+
+    const wrap = document.createElement('div');
+    wrap.className = 'up-ft-wrap';
+
+    if (quickLinks.length > 0) {
+      const qlRow = document.createElement('div');
+      qlRow.className = 'up-ft-quicklinks';
+      for (const ql of quickLinks) {
+        const a = document.createElement('a');
+        a.href = ql.href;
+        a.textContent = ql.text;
+        if (ql.target) {
+          a.target = ql.target;
+          if (ql.target === '_blank') a.rel = 'noopener noreferrer';
+        }
+        qlRow.appendChild(a);
+      }
+      wrap.appendChild(qlRow);
     }
+
+    const bottomRow = document.createElement('div');
+    bottomRow.className = 'up-ft-inner';
+    bottomRow.innerHTML = `
+      <div class="up-ft-socials">
+        <a class="up-ft-social" href="${links.facebook}" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
+          <svg viewBox="0 0 24 24"><path d="M14 9h3V6h-3c-2.2 0-4 1.8-4 4v2H7v3h3v6h3v-6h3l1-3h-4v-2c0-.6.4-1 1-1z"/></svg>
+        </a>
+        <a class="up-ft-social" href="${links.twitter}" target="_blank" rel="noopener noreferrer" aria-label="X / Twitter">
+          <svg viewBox="0 0 24 24"><path d="M22 5.8c-.7.3-1.5.5-2.4.6.9-.5 1.5-1.3 1.8-2.3-.8.5-1.7.8-2.6 1a4.1 4.1 0 0 0-7 3.7A11.7 11.7 0 0 1 3.4 4.5a4.1 4.1 0 0 0 1.3 5.5c-.7 0-1.3-.2-1.9-.5v.1a4.1 4.1 0 0 0 3.3 4c-.6.2-1.2.2-1.9.1a4.1 4.1 0 0 0 3.8 2.8A8.3 8.3 0 0 1 2 18.2 11.7 11.7 0 0 0 8.3 20c7.6 0 11.7-6.3 11.7-11.7v-.5c.8-.6 1.5-1.3 2-2z"/></svg>
+        </a>
+        <a class="up-ft-social" href="${links.linkedin}" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
+          <svg viewBox="0 0 24 24"><path d="M6.9 8.5H3.6V19h3.3V8.5zM5.2 3.5a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8zM20.4 12.7c0-2.9-1.5-4.4-3.8-4.4-1.7 0-2.6.9-3 1.6V8.5h-3.3V19h3.3v-5.5c0-1.4.3-2.8 2-2.8s1.7 1.6 1.7 2.9V19h3.3v-6.3z"/></svg>
+        </a>
+        <a class="up-ft-social" href="${links.youtube}" target="_blank" rel="noopener noreferrer" aria-label="YouTube">
+          <svg viewBox="0 0 24 24"><path d="M21.6 7.2a2.7 2.7 0 0 0-1.9-1.9C18 4.8 12 4.8 12 4.8s-6 0-7.7.5a2.7 2.7 0 0 0-1.9 1.9A28 28 0 0 0 2 12a28 28 0 0 0 .4 4.8 2.7 2.7 0 0 0 1.9 1.9c1.7.5 7.7.5 7.7.5s6 0 7.7-.5a2.7 2.7 0 0 0 1.9-1.9A28 28 0 0 0 22 12a28 28 0 0 0-.4-4.8zM10 15.2V8.8L15.5 12 10 15.2z"/></svg>
+        </a>
+        <a class="up-ft-social" href="${links.instagram}" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
+          <svg viewBox="0 0 24 24"><path d="M12 7.2A4.8 4.8 0 1 0 16.8 12 4.8 4.8 0 0 0 12 7.2zm0 7.9A3.1 3.1 0 1 1 15.1 12 3.1 3.1 0 0 1 12 15.1zm6.1-8.1a1.1 1.1 0 1 1-1.1-1.1 1.1 1.1 0 0 1 1.1 1.1zM12 2.2c-2.7 0-3 0-4.1.1a7.3 7.3 0 0 0-2.4.5 4.9 4.9 0 0 0-1.8 1.1 4.9 4.9 0 0 0-1.1 1.8 7.3 7.3 0 0 0-.5 2.4C2 9 2 9.3 2 12s0 3 .1 4.1a7.3 7.3 0 0 0 .5 2.4 4.9 4.9 0 0 0 1.1 1.8 4.9 4.9 0 0 0 1.8 1.1 7.3 7.3 0 0 0 2.4.5c1.1.1 1.4.1 4.1.1s3 0 4.1-.1a7.3 7.3 0 0 0 2.4-.5 4.9 4.9 0 0 0 1.8-1.1 4.9 4.9 0 0 0 1.1-1.8 7.3 7.3 0 0 0 .5-2.4c.1-1.1.1-1.4.1-4.1s0-3-.1-4.1a7.3 7.3 0 0 0-.5-2.4 4.9 4.9 0 0 0-1.1-1.8 4.9 4.9 0 0 0-1.8-1.1 7.3 7.3 0 0 0-2.4-.5C15 2.2 14.7 2.2 12 2.2zm0 1.8c2.6 0 2.9 0 4 .1a5.4 5.4 0 0 1 1.8.3 3.2 3.2 0 0 1 1.9 1.9 5.4 5.4 0 0 1 .3 1.8c.1 1.1.1 1.4.1 4s0 2.9-.1 4a5.4 5.4 0 0 1-.3 1.8 3.2 3.2 0 0 1-1.9 1.9 5.4 5.4 0 0 1-1.8.3c-1.1.1-1.4.1-4 .1s-2.9 0-4-.1a5.4 5.4 0 0 1-1.8-.3 3.2 3.2 0 0 1-1.9-1.9 5.4 5.4 0 0 1-.3-1.8c-.1-1.1-.1-1.4-.1-4s0-2.9.1-4a5.4 5.4 0 0 1 .3-1.8 3.2 3.2 0 0 1 1.9-1.9 5.4 5.4 0 0 1 1.8-.3c1.1-.1 1.4-.1 4-.1z"/></svg>
+        </a>
+      </div>
+      <div class="up-ft-links">
+        <a href="${links.privacy}" target="_blank" rel="noopener noreferrer">Privacyverklaring</a>
+        <a href="${links.helpdesk}" target="_blank" rel="noopener noreferrer">Ufora helpdesk</a>
+        <span class="up-ft-copy">© Universiteit Gent</span>
+      </div>
+    `;
+
+    wrap.appendChild(bottomRow);
+    footer.appendChild(wrap);
+    document.body.appendChild(footer);
   }
 
   function applyAll() {
     if (!isMainHomepage()) return;
-    const { homepage, coursesWidget, announcementsWidget, footerBlocks } = findHomepageWidgets();
+    const { homepage, coursesWidget, announcementsWidget, linksWidget, footerBlocks } =
+      findHomepageWidgets();
     applyHideDropdowns();
+    applyFooterFix(homepage, linksWidget, footerBlocks);
     applyWidgetSplit(homepage, coursesWidget, announcementsWidget);
     applyHomeHeader(homepage, coursesWidget, announcementsWidget);
-    applyFooterFix(footerBlocks);
   }
 
   function scheduleApply() {
@@ -947,30 +1135,37 @@
     if (!isMainHomepage()) return;
     try {
       if (!chrome?.runtime?.id) return;
-      chrome.storage.local.get(['settings', 'pinnedHomeTools', 'discoveredTools'], (data) => {
-        if (chrome.runtime.lastError) return;
-        const s = data.settings || {};
-        settings = {
-          homeSplitTabs: s.homeSplitTabs !== false,
-          homeMergeDropdowns: s.homeMergeDropdowns !== false,
-          homeHideDropdowns: s.homeHideDropdowns !== false,
-          homeFixFooter: s.homeFixFooter !== false,
-          highlightActiveNav: s.highlightActiveNav !== false,
-          pinNavbarEnabled: s.pinNavbarEnabled !== false,
-        };
-        pinnedHomeTools = Array.isArray(data.pinnedHomeTools) ? data.pinnedHomeTools : [];
-        cachedDiscovered = data.discoveredTools || { uforaTools: [], otherTools: [], homeTools: [] };
+      chrome.storage.local.get(
+        ['settings', 'pinnedHomeTools', 'hiddenHomeHeaderItems', 'discoveredTools', 'discoveredHeaderItems'],
+        (data) => {
+          if (chrome.runtime.lastError) return;
+          const s = data.settings || {};
+          settings = {
+            homeSplitTabs: s.homeSplitTabs !== false,
+            homeMergeDropdowns: s.homeMergeDropdowns !== false,
+            homeHideDropdowns: s.homeHideDropdowns !== false,
+            homeFixFooter: s.homeFixFooter !== false,
+            highlightActiveNav: s.highlightActiveNav !== false,
+            pinNavbarEnabled: s.pinNavbarEnabled !== false,
+          };
+          pinnedHomeTools = Array.isArray(data.pinnedHomeTools) ? data.pinnedHomeTools : [];
+          hiddenHomeHeaderItems = Array.isArray(data.hiddenHomeHeaderItems)
+            ? data.hiddenHomeHeaderItems
+            : [];
+          cachedDiscovered = data.discoveredTools || { uforaTools: [], otherTools: [], homeTools: [] };
+          cachedHeaderItems = data.discoveredHeaderItems || { home: [], course: [] };
 
-        applyAll();
-        window.addEventListener('resize', scheduleApply);
+          applyAll();
+          window.addEventListener('resize', scheduleApply);
 
-        const target = document.querySelector('.d2l-homepage') || document.body;
-        if (target && typeof MutationObserver !== 'undefined') {
-          const obs = new MutationObserver(scheduleApply);
-          obs.observe(target, { childList: true, subtree: true });
-          setTimeout(() => obs.disconnect(), 8000);
+          const target = document.querySelector('.d2l-homepage') || document.body;
+          if (target && typeof MutationObserver !== 'undefined') {
+            const obs = new MutationObserver(scheduleApply);
+            obs.observe(target, { childList: true, subtree: true });
+            setTimeout(() => obs.disconnect(), 8000);
+          }
         }
-      });
+      );
 
       chrome.storage.onChanged.addListener((changes, area) => {
         if (area !== 'local') return;
@@ -990,6 +1185,12 @@
         if (changes.pinnedHomeTools) {
           pinnedHomeTools = Array.isArray(changes.pinnedHomeTools.newValue)
             ? changes.pinnedHomeTools.newValue
+            : [];
+          dirty = true;
+        }
+        if (changes.hiddenHomeHeaderItems) {
+          hiddenHomeHeaderItems = Array.isArray(changes.hiddenHomeHeaderItems.newValue)
+            ? changes.hiddenHomeHeaderItems.newValue
             : [];
           dirty = true;
         }

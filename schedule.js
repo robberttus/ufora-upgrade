@@ -1,7 +1,12 @@
 import { parseIcs, generateDemoEvents } from './lib/ics-parser.js';
 import { getOriginPattern, isKnownHost, normalizeIcalUrl } from './lib/url-utils.js';
 import { hydrateUforaEvents, generateDemoUforaEvents } from './lib/ufora-api.js';
-import { DEFAULT_UFORA_TOOLS, mergeToolLists } from './lib/ufora-tools.js';
+import {
+  DEFAULT_UFORA_TOOLS,
+  DEFAULT_HOME_HEADER_ITEMS,
+  DEFAULT_COURSE_HEADER_ITEMS,
+  mergeToolLists,
+} from './lib/ufora-tools.js';
 
 const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minuten stille verversing
 
@@ -58,7 +63,10 @@ const appState = {
   events: [],
   pinnedNavbarTools: [],
   pinnedHomeTools: [],
+  hiddenHomeHeaderItems: [],
+  hiddenCourseHeaderItems: [],
   discoveredTools: { uforaTools: [], otherTools: [], homeTools: [] },
+  discoveredHeaderItems: { home: [], course: [] },
   courseColorMap: new Map(),
   weekStart: getMonday(new Date()),
   viewMode: 'week', // 'week' | 'list'
@@ -156,6 +164,8 @@ const els = {
   settingsUforaToolsList: document.getElementById('settingsUforaToolsList'),
   settingsOtherToolsList: document.getElementById('settingsOtherToolsList'),
   settingsHomeToolsList: document.getElementById('settingsHomeToolsList'),
+  settingsHomeHeaderItems: document.getElementById('settingsHomeHeaderItems'),
+  settingsCourseHeaderItems: document.getElementById('settingsCourseHeaderItems'),
   settingsNativeLink: document.getElementById('settingsNativeLink'),
   settingsOpenTabLink: document.getElementById('settingsOpenTabLink'),
 };
@@ -1183,6 +1193,49 @@ function renderToolCheckboxes(container, toolNames, emptyText = '', isHome = fal
   }
 }
 
+function renderHeaderVisibilityCheckboxes(container, names, isHome) {
+  if (!container) return;
+  container.textContent = '';
+  const getHidden = () => (isHome ? appState.hiddenHomeHeaderItems : appState.hiddenCourseHeaderItems);
+  const setHidden = (next) => {
+    if (isHome) appState.hiddenHomeHeaderItems = next;
+    else appState.hiddenCourseHeaderItems = next;
+  };
+  const hiddenSet = new Set(getHidden().map((x) => x.toLowerCase()));
+
+  for (const name of names) {
+    const label = document.createElement('label');
+    label.className = 'tool-check';
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = !hiddenSet.has(name.toLowerCase());
+    cb.addEventListener('change', async () => {
+      const key = name.toLowerCase();
+      let list = getHidden();
+      if (cb.checked) {
+        list = list.filter((x) => x.toLowerCase() !== key);
+      } else if (!list.some((x) => x.toLowerCase() === key)) {
+        list = [...list, name];
+      }
+      setHidden(list);
+      await sendMessage({
+        type: 'UPDATE_HIDDEN_HEADER_ITEMS',
+        ...(isHome
+          ? { hiddenHomeHeaderItems: appState.hiddenHomeHeaderItems }
+          : { hiddenCourseHeaderItems: appState.hiddenCourseHeaderItems }),
+      });
+    });
+
+    const span = document.createElement('span');
+    span.textContent = name;
+    span.title = name;
+
+    label.append(cb, span);
+    container.appendChild(label);
+  }
+}
+
 function renderSettingsToolsSection() {
   const uforaTools = mergeToolLists(
     DEFAULT_UFORA_TOOLS,
@@ -1190,6 +1243,14 @@ function renderSettingsToolsSection() {
   );
   const otherTools = mergeToolLists([], appState.discoveredTools?.otherTools || []);
   const homeTools = mergeToolLists([], appState.discoveredTools?.homeTools || []);
+  const homeHeaderItems = mergeToolLists(
+    DEFAULT_HOME_HEADER_ITEMS,
+    appState.discoveredHeaderItems?.home || []
+  );
+  const courseHeaderItems = mergeToolLists(
+    DEFAULT_COURSE_HEADER_ITEMS,
+    appState.discoveredHeaderItems?.course || []
+  );
 
   renderToolCheckboxes(els.settingsUforaToolsList, uforaTools);
   renderToolCheckboxes(
@@ -1203,6 +1264,8 @@ function renderSettingsToolsSection() {
     'Open de Ufora-homepagina om items uit Andere automatisch te laden.',
     true
   );
+  renderHeaderVisibilityCheckboxes(els.settingsHomeHeaderItems, homeHeaderItems, true);
+  renderHeaderVisibilityCheckboxes(els.settingsCourseHeaderItems, courseHeaderItems, false);
 }
 
 function openSettingsModal() {
@@ -1378,7 +1441,14 @@ async function loadInitialState() {
   appState.settings = st.settings;
   appState.pinnedNavbarTools = Array.isArray(st.pinnedNavbarTools) ? st.pinnedNavbarTools : [];
   appState.pinnedHomeTools = Array.isArray(st.pinnedHomeTools) ? st.pinnedHomeTools : [];
+  appState.hiddenHomeHeaderItems = Array.isArray(st.hiddenHomeHeaderItems)
+    ? st.hiddenHomeHeaderItems
+    : [];
+  appState.hiddenCourseHeaderItems = Array.isArray(st.hiddenCourseHeaderItems)
+    ? st.hiddenCourseHeaderItems
+    : [];
   appState.discoveredTools = st.discoveredTools || { uforaTools: [], otherTools: [], homeTools: [] };
+  appState.discoveredHeaderItems = st.discoveredHeaderItems || { home: [], course: [] };
 
   applyTheme(appState.settings.theme);
 

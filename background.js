@@ -30,7 +30,10 @@ const STORAGE_KEYS = [
   'settings',
   'pinnedNavbarTools',
   'pinnedHomeTools',
+  'hiddenHomeHeaderItems',
+  'hiddenCourseHeaderItems',
   'discoveredTools',
+  'discoveredHeaderItems',
   'topicDownloadNames',
 ];
 
@@ -228,7 +231,10 @@ async function getState() {
     settings: { ...DEFAULT_SETTINGS, ...(data.settings || {}) },
     pinnedNavbarTools: Array.isArray(data.pinnedNavbarTools) ? data.pinnedNavbarTools : [],
     pinnedHomeTools: Array.isArray(data.pinnedHomeTools) ? data.pinnedHomeTools : [],
+    hiddenHomeHeaderItems: Array.isArray(data.hiddenHomeHeaderItems) ? data.hiddenHomeHeaderItems : [],
+    hiddenCourseHeaderItems: Array.isArray(data.hiddenCourseHeaderItems) ? data.hiddenCourseHeaderItems : [],
     discoveredTools: data.discoveredTools || { uforaTools: [], otherTools: [], homeTools: [] },
+    discoveredHeaderItems: data.discoveredHeaderItems || { home: [], course: [] },
   };
 }
 
@@ -602,6 +608,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             : [];
           await chrome.storage.local.set({ pinnedHomeTools: list });
           sendResponse({ ok: true, pinnedHomeTools: list });
+          break;
+        }
+
+        case 'UPDATE_HIDDEN_HEADER_ITEMS': {
+          const updates = {};
+          if (Array.isArray(message.hiddenHomeHeaderItems)) {
+            updates.hiddenHomeHeaderItems = [
+              ...new Set(message.hiddenHomeHeaderItems.map((t) => String(t).trim()).filter(Boolean)),
+            ];
+          }
+          if (Array.isArray(message.hiddenCourseHeaderItems)) {
+            updates.hiddenCourseHeaderItems = [
+              ...new Set(message.hiddenCourseHeaderItems.map((t) => String(t).trim()).filter(Boolean)),
+            ];
+          }
+          await chrome.storage.local.set(updates);
+          sendResponse({ ok: true, ...updates });
           break;
         }
 
