@@ -19,7 +19,73 @@
     renameDownloads: true,
     contentViewsEnabled: true,
     contentViewMode: 'ufora', // 'ufora' | 'continuous' | 'explorer'
+    theme: 'light',
+    accentColor: '#1e64c8',
   };
+
+  function isDarkThemeActive() {
+    if (settings.theme === 'dark') return true;
+    if (settings.theme === 'system') {
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+    return false;
+  }
+
+  function applyContentShadowTheme() {
+    if (!shadowRoot) return;
+    const isDark = isDarkThemeActive();
+    const accent = /^#[0-9a-f]{6}$/i.test(settings.accentColor || '') ? settings.accentColor : '#1e64c8';
+    let st = shadowRoot.getElementById('ufora-plus-content-theme-override');
+    if (!isDark && accent.toLowerCase() === '#1e64c8') {
+      if (st) st.remove();
+      return;
+    }
+    if (!st) {
+      st = document.createElement('style');
+      st.id = 'ufora-plus-content-theme-override';
+      shadowRoot.appendChild(st);
+    }
+    const accentFg = isDark ? accent : accent;
+    let css = `
+      .tree-row.active,
+      .thread-link:hover,
+      .topic-dl-btn,
+      .zip-dl-btn,
+      .exp-crumb,
+      .exp-btn,
+      .exp-link:hover {
+        color: ${accentFg} !important;
+      }
+      .search-input:focus { border-color: ${accent} !important; }
+    `;
+    if (isDark) {
+      css += `
+        :host, .layout, .content-pane { background: #0f141e !important; color: #e2e8f0 !important; }
+        .sidebar { background: #131a27 !important; border-right-color: #26334a !important; }
+        .sidebar-controls { border-bottom-color: #26334a !important; }
+        .search-input { background: #1e293b !important; color: #f1f5f9 !important; border-color: #334155 !important; }
+        .search-input::placeholder { color: #94a3b8 !important; }
+        .side-btn, .exp-btn, .topic-dl-btn, .zip-dl-btn { background: #1b2436 !important; border-color: #2c3a52 !important; color: #e2e8f0 !important; }
+        .side-btn:hover:not(:disabled), .exp-btn:hover, .topic-dl-btn:hover, .zip-dl-btn:hover { background: #223047 !important; border-color: ${accent} !important; color: #ffffff !important; }
+        .sidebar-title, .thread-count, .exp-type, .exp-crumb-sep, .exp-empty, .status-box { color: #94a3b8 !important; }
+        .tree-children { border-left-color: #2a3952 !important; }
+        .thread-rail::before { background: #2a3952 !important; }
+        .tree-row { color: #cbd5e1 !important; }
+        .tree-row:hover { background: #1e293b !important; color: #f8fafc !important; }
+        .tree-row.active { background: #1e293b !important; color: ${accent} !important; }
+        .chev { color: #94a3b8 !important; }
+        .chev:hover { background: #223047 !important; color: #f8fafc !important; }
+        .thread-header:hover, .thread-topic:hover { background: #161d2b !important; }
+        .thread-toggle { background: #1b2436 !important; border-color: #334155 !important; color: #cbd5e1 !important; }
+        .thread-title, .thread-link, .exp-crumb.current, .exp-name, .exp-link { color: #f1f5f9 !important; }
+        .exp-breadcrumb, .exp-table { background: #161d2b !important; border-color: #26334a !important; }
+        .exp-table th { background: #131a27 !important; color: #94a3b8 !important; border-bottom-color: #26334a !important; }
+        .exp-table td { border-bottom-color: #1f2a3d !important; color: #e2e8f0 !important; }
+        .exp-row:hover td { background: #1c2638 !important; }
+      `;
+    }
+    st.textContent = css;
+  }
 
   let tocData = null; // { Modules: [...] }
   let tocLoading = false;
@@ -1136,10 +1202,13 @@
       searchQuery = (e.target.value || '').trim();
       renderUi();
     });
+
+    applyContentShadowTheme();
   }
 
   function renderUi() {
     if (!shadowRoot) return;
+    applyContentShadowTheme();
 
     const mode = settings.contentViewMode || 'ufora';
     if (mode !== 'continuous' && mode !== 'explorer') return;
@@ -1684,15 +1753,21 @@
           renameDownloads: data.settings?.renameDownloads !== false,
           contentViewsEnabled: data.settings?.contentViewsEnabled !== false,
           contentViewMode: data.settings?.contentViewMode || 'ufora',
+          theme: data.settings?.theme || 'light',
+          accentColor: data.settings?.accentColor || '#1e64c8',
         };
 
         // Haal TOC altijd op om download-bestandsnamen te registreren (en voor de nieuwe weergaves)
         fetchCourseToc().then(() => {
-          if (isContentHome) renderUi();
+          if (isContentHome) {
+            renderUi();
+            applyContentShadowTheme();
+          }
         });
 
         if (isContentHome) {
           ensureHostMounted();
+          applyContentShadowTheme();
           const observer = new MutationObserver(() => {
             if (settings.contentViewsEnabled) ensureHostMounted();
           });
@@ -1709,7 +1784,12 @@
         settings.renameDownloads = s.renameDownloads !== false;
         settings.contentViewsEnabled = s.contentViewsEnabled !== false;
         if (s.contentViewMode) settings.contentViewMode = s.contentViewMode;
-        if (isContentHome) ensureHostMounted();
+        if (s.theme) settings.theme = s.theme;
+        if (s.accentColor) settings.accentColor = s.accentColor;
+        if (isContentHome) {
+          ensureHostMounted();
+          applyContentShadowTheme();
+        }
       });
     } catch {
       // Negeer

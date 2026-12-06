@@ -3,6 +3,7 @@
 
   const THEME_STYLE_ID = 'ufora-plus-theme-style';
   const SHADOW_STYLE_ATTR = 'data-ufora-plus-shadow-theme';
+  const LS_THEME_KEY = 'ufora_plus_theme_cache';
   const DARK_BG_ATTR = 'data-ufora-plus-dark-bg';
   const DARK_FG_ATTR = 'data-ufora-plus-dark-fg';
   const DARK_BD_ATTR = 'data-ufora-plus-dark-bd';
@@ -35,6 +36,25 @@
   let currentTheme = 'light';
   let currentAccent = DEFAULT_ACCENT;
   let shadowScanTimer = null;
+
+  // Lees thema & accentkleur SYNCHROON uit localStorage op t=0ms (voorkomt elke witte flits!)
+  try {
+    const cached = JSON.parse(localStorage.getItem(LS_THEME_KEY) || 'null');
+    if (cached && typeof cached === 'object') {
+      if (cached.theme) currentTheme = cached.theme;
+      if (cached.accentColor) currentAccent = cached.accentColor;
+    }
+  } catch {
+    // Negeer
+  }
+
+  function saveLocalThemeCache(theme, accentColor) {
+    try {
+      localStorage.setItem(LS_THEME_KEY, JSON.stringify({ theme, accentColor }));
+    } catch {
+      // Negeer
+    }
+  }
 
   function normalizeHex(hex) {
     if (typeof hex !== 'string') return DEFAULT_ACCENT;
@@ -373,17 +393,23 @@
       // Inspecteer berekende kleuren (werkt voor ELK Brightspace-element, ongeacht klassenaam!)
       const cs = window.getComputedStyle(el);
       const bg = parseRgba(cs.backgroundColor);
+      const rect = isCustomAccent ? el.getBoundingClientRect() : null;
+      const isInTopBarZone = isNowInHeader || (rect && rect.height > 0 && rect.top < 170 && rect.bottom <= 220);
 
-      // 1. Aangepaste accentkleur op ALLE UGent-blauwe balken in header (ook randen links & rechts!)
-      if (isCustomAccent && isNowInHeader) {
-        if (isUgentBlue(bg) || el.getAttribute(ACCENT_BG_ATTR) === '1') {
+      // 1. Aangepaste accentkleur op ALLE UGent-blauwe balken bovenaan (ook buiten <header> of met gradient!)
+      if (isCustomAccent && isInTopBarZone) {
+        const bgImg = cs.backgroundImage || '';
+        const hasBlueGradient = /gradient\(/i.test(bgImg) && /rgb\(\s*[0-8]?\d\s*,\s*(?:[6-9]\d|1[0-4]\d)\s*,\s*(?:1[4-9]\d|2\d\d)/i.test(bgImg);
+        if (isUgentBlue(bg) || hasBlueGradient || el.getAttribute(ACCENT_BG_ATTR) === '1') {
           el.style.setProperty('background-color', accent, 'important');
           el.style.setProperty('background', accent, 'important');
+          el.style.setProperty('background-image', 'none', 'important');
           el.setAttribute(ACCENT_BG_ATTR, '1');
         }
       } else if (!isCustomAccent && el.getAttribute(ACCENT_BG_ATTR) === '1') {
         el.style.removeProperty('background-color');
         el.style.removeProperty('background');
+        el.style.removeProperty('background-image');
         el.removeAttribute(ACCENT_BG_ATTR);
       }
 
@@ -508,15 +534,18 @@
 
     if (isCustomAccent) {
       css += `
+        d2l-navigation-main-footer,
         header d2l-navigation-main-footer,
-        header .d2l-navigation-s-main-wrapper,
-        header .d2l-navigation-s-main,
-        header .d2l-navigation-s-header-color-band,
-        header d2l-navigation-band,
+        .d2l-navigation-s-main,
+        .d2l-navigation-s-main-bg,
         .d2l-navigation-s-main-wrapper,
+        .d2l-navigation-s-header-color-band,
+        .d2l-navigation-s-band,
+        d2l-navigation-band,
         #ufora-plus-blue-footer {
           background-color: ${accent} !important;
           background: ${accent} !important;
+          background-image: none !important;
         }
         #ufora-plus-blue-footer .up-ft-social {
           color: ${accent} !important;
@@ -585,18 +614,23 @@
     }
   }
 
+  function runSweepNow() {
+    const isDark = resolveDarkMode(currentTheme);
+    const accent = normalizeHex(currentAccent);
+    const isCustomAccent = accent !== DEFAULT_ACCENT;
+    if (!isDark && !isCustomAccent) return;
+    if (document.body) {
+      sweepTree(document, isDark, isCustomAccent, accent, lightenHex(accent, 0.28), hexToRgb(accent), false);
+    }
+  }
+
   function scheduleSweep() {
     if (shadowScanTimer) clearTimeout(shadowScanTimer);
-    shadowScanTimer = setTimeout(() => {
-      const isDark = resolveDarkMode(currentTheme);
-      const accent = normalizeHex(currentAccent);
-      const isCustomAccent = accent !== DEFAULT_ACCENT;
-      if (!isDark && !isCustomAccent) return;
-      if (document.body) {
-        sweepTree(document, isDark, isCustomAccent, accent, lightenHex(accent, 0.28), hexToRgb(accent), false);
-      }
-    }, 220);
+    shadowScanTimer = setTimeout(runSweepNow, 50);
   }
+
+  // Pas direct synchroon toe bij document_start (0ms — voorkomt witte flits!)
+  applyThemeStyles();
 
   function init() {
     try {
@@ -605,13 +639,14 @@
         if (chrome.runtime.lastError) return;
         currentTheme = data.settings?.theme || 'light';
         currentAccent = normalizeHex(data.settings?.accentColor || DEFAULT_ACCENT);
+        saveLocalThemeCache(currentTheme, currentAccent);
         applyThemeStyles();
 
         const startObserving = () => {
-          scheduleSweep();
-          setTimeout(scheduleSweep, 600);
-          setTimeout(scheduleSweep, 1600);
-          setTimeout(scheduleSweep, 3500);
+          runSweepNow();
+          setTimeout(runSweepNow, 300);
+          setTimeout(runSweepNow, 1000);
+          setTimeout(runSweepNow, 2500);
           if (document.body && typeof MutationObserver !== 'undefined') {
             const obs = new MutationObserver(scheduleSweep);
             obs.observe(document.body, { childList: true, subtree: true });
@@ -630,6 +665,7 @@
         if (area !== 'local' || !changes.settings?.newValue) return;
         currentTheme = changes.settings.newValue.theme || 'light';
         currentAccent = normalizeHex(changes.settings.newValue.accentColor || DEFAULT_ACCENT);
+        saveLocalThemeCache(currentTheme, currentAccent);
         applyThemeStyles();
       });
 
