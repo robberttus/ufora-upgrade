@@ -2,10 +2,12 @@
   'use strict';
 
   const THEME_STYLE_ID = 'ufora-plus-theme-style';
+  const SHADOW_STYLE_ATTR = 'data-ufora-plus-shadow-theme';
   const DEFAULT_ACCENT = '#1e64c8';
 
   let currentTheme = 'light';
   let currentAccent = DEFAULT_ACCENT;
+  let shadowScanTimer = null;
 
   function normalizeHex(hex) {
     if (typeof hex !== 'string') return DEFAULT_ACCENT;
@@ -43,12 +45,212 @@
     return false;
   }
 
+  function getShadowCssForHost(tagName, isDark, isCustomAccent, accent, accentLight, rgb) {
+    const tag = (tagName || '').toLowerCase();
+    let css = '';
+
+    // 1. Volledige accentkleur over de volledige breedte van de blauwe navigatiebalk
+    if (isCustomAccent) {
+      if (tag === 'd2l-navigation-main-footer') {
+        css += `
+          :host, .d2l-navigation-main-footer, .d2l-navigation-centerer, .d2l-navigation-gutters {
+            background-color: ${accent} !important;
+            background: ${accent} !important;
+          }
+        `;
+      }
+      if (tag === 'd2l-navigation-band') {
+        css += `
+          :host, .d2l-navigation-band, div {
+            background-color: ${accent} !important;
+            border-color: ${accent} !important;
+          }
+        `;
+      }
+      if (tag === 'd2l-tab' || tag === 'd2l-tabs' || tag === 'd2l-tab-internal') {
+        css += `
+          .d2l-tab-selected-indicator {
+            background-color: ${accent} !important;
+          }
+        `;
+      }
+    }
+
+    if (!isDark) return css;
+
+    // 2. Bovenste witte navigatiebalk volledig donker (van linker- tot rechterrand)
+    if (tag === 'd2l-navigation-main-header' || tag === 'd2l-navigation') {
+      css += `
+        :host, .d2l-navigation-centerer, .d2l-navigation-gutters, .d2l-navigation-header-left, .d2l-navigation-header-right {
+          background-color: #161d2b !important;
+          color: #e2e8f0 !important;
+          border-color: #26334a !important;
+        }
+      `;
+    }
+
+    // 3. UGent-logo wit maken op donkere header
+    if (tag === 'd2l-navigation-link-image') {
+      css += `
+        img {
+          filter: brightness(0) invert(1) !important;
+        }
+      `;
+    }
+
+    // 4. Iconen en knoppen in bovenste balk helder leesbaar maken
+    if (
+      tag === 'd2l-navigation-button-icon' ||
+      tag === 'd2l-navigation-button-notification-icon' ||
+      tag === 'd2l-navigation-link-icon' ||
+      tag === 'd2l-navigation-link-back' ||
+      tag === 'd2l-navigation-separator'
+    ) {
+      css += `
+        :host, button, a, d2l-icon, span {
+          color: #e2e8f0 !important;
+        }
+      `;
+    }
+
+    // 5. Vak-kaarten (d2l-card / d2l-enrollment-card) op de homepagina donker met heldere witte tekst
+    if (tag === 'd2l-card' || tag === 'd2l-enrollment-card' || tag === 'd2l-organization-info') {
+      css += `
+        :host,
+        .d2l-card-container,
+        .d2l-card-content,
+        .d2l-card-footer,
+        .d2l-card-link-container {
+          background-color: #1b2436 !important;
+          border-color: #2a3952 !important;
+          color: #f1f5f9 !important;
+        }
+        .d2l-card-container:hover {
+          border-color: ${accentLight} !important;
+        }
+        .d2l-card-link-text,
+        .d2l-organization-name,
+        h3, h4, span, div, p {
+          color: #f1f5f9 !important;
+        }
+        .d2l-organization-code,
+        .d2l-body-small {
+          color: #94a3b8 !important;
+        }
+      `;
+    }
+
+    // 6. Dropdowns, menu's, tabs, knoppen en HTML-blokken in Shadow DOM
+    if (
+      tag === 'd2l-dropdown-content' ||
+      tag === 'd2l-dropdown-menu' ||
+      tag === 'd2l-menu' ||
+      tag === 'd2l-menu-item' ||
+      tag === 'd2l-menu-item-link' ||
+      tag === 'd2l-list' ||
+      tag === 'd2l-list-item' ||
+      tag === 'd2l-html-block'
+    ) {
+      css += `
+        :host, .d2l-dropdown-content-container, .d2l-dropdown-content-width, .d2l-menu-item-text {
+          background-color: #161d2b !important;
+          color: #e2e8f0 !important;
+          border-color: #26334a !important;
+        }
+        a {
+          color: ${accentLight} !important;
+        }
+      `;
+    }
+
+    if (tag === 'd2l-tab-internal' || tag === 'd2l-tabs') {
+      css += `
+        :host, .d2l-tab-text {
+          color: #e2e8f0 !important;
+        }
+        .d2l-tabs-scroll-previous-container,
+        .d2l-tabs-scroll-next-container {
+          background: #161d2b !important;
+        }
+      `;
+    }
+
+    if (tag === 'd2l-my-courses' || tag === 'd2l-my-courses-container' || tag === 'd2l-my-courses-content') {
+      css += `
+        :host, .d2l-my-courses-container {
+          background-color: transparent !important;
+          color: #e2e8f0 !important;
+        }
+        a {
+          color: ${accentLight} !important;
+        }
+      `;
+    }
+
+    return css;
+  }
+
+  function syncShadowAndIframes(root, isDark, isCustomAccent, accent, accentLight, rgb) {
+    if (!root || !root.querySelectorAll) return;
+    const all = root.querySelectorAll('*');
+    for (const el of all) {
+      if (el.shadowRoot) {
+        const sr = el.shadowRoot;
+        const css = getShadowCssForHost(el.tagName, isDark, isCustomAccent, accent, accentLight, rgb);
+        let st = sr.querySelector(`style[${SHADOW_STYLE_ATTR}="1"]`);
+        if (!css) {
+          if (st) st.remove();
+        } else {
+          if (!st) {
+            st = document.createElement('style');
+            st.setAttribute(SHADOW_STYLE_ATTR, '1');
+            sr.appendChild(st);
+          }
+          if (st.textContent !== css) st.textContent = css;
+        }
+        // Ga recursief dieper in geneste Shadow DOMs (bv. d2l-my-courses -> d2l-enrollment-card -> d2l-card)
+        syncShadowAndIframes(sr, isDark, isCustomAccent, accent, accentLight, rgb);
+      }
+
+      if (el.tagName === 'IFRAME') {
+        try {
+          const doc = el.contentDocument;
+          if (!doc?.head || !doc?.body) continue;
+          // Sla ons eigen schedule.html iframe over (die heeft zijn eigen thema-ondersteuning)
+          if ((el.src || '').startsWith('chrome-extension://')) continue;
+          let ist = doc.head.querySelector(`style[${SHADOW_STYLE_ATTR}="1"]`);
+          if (!isDark) {
+            if (ist) ist.remove();
+          } else {
+            const icss = `
+              html, body {
+                background-color: #161d2b !important;
+                color: #e2e8f0 !important;
+              }
+              a { color: ${accentLight} !important; }
+              * { border-color: #26334a !important; }
+            `;
+            if (!ist) {
+              ist = doc.createElement('style');
+              ist.setAttribute(SHADOW_STYLE_ATTR, '1');
+              doc.head.appendChild(ist);
+            }
+            if (ist.textContent !== icss) ist.textContent = icss;
+          }
+        } catch {
+          // Cross-origin iframe
+        }
+      }
+    }
+  }
+
   function applyThemeStyles() {
     const isDark = resolveDarkMode(currentTheme);
     const accent = normalizeHex(currentAccent);
     const accentDark = darkenHex(accent, 0.18);
     const accentLight = lightenHex(accent, 0.28);
-    const { r, g, b } = hexToRgb(accent);
+    const rgb = hexToRgb(accent);
+    const { r, g, b } = rgb;
     const isCustomAccent = accent !== DEFAULT_ACCENT;
 
     document.documentElement.setAttribute('data-ufora-plus-theme', isDark ? 'dark' : 'light');
@@ -59,6 +261,7 @@
     let style = document.getElementById(THEME_STYLE_ID);
     if (!isDark && !isCustomAccent) {
       if (style) style.remove();
+      syncShadowAndIframes(document, false, false, accent, accentLight, rgb);
       return;
     }
 
@@ -83,7 +286,6 @@
 
     if (isCustomAccent) {
       css += `
-        /* Aangepaste accentkleur op blauwe Ufora-header, footer, links en knoppen */
         header d2l-navigation-main-footer,
         header .d2l-navigation-s-main-wrapper,
         header .d2l-navigation-s-main,
@@ -111,7 +313,6 @@
         #ufora-plus-course-switcher .up-sw-home.is-current,
         #ufora-plus-course-switcher .up-sw-item.is-current,
         #ufora-plus-course-switcher .up-sw-item:hover,
-        #ufora-plus-home-ander-menu a:hover,
         #ufora-plus-course-ander-menu a:hover {
           color: ${isDark ? accentLight : accent} !important;
         }
@@ -126,7 +327,6 @@
 
     if (isDark) {
       css += `
-        /* Donkere modus op heel Ufora */
         :root {
           color-scheme: dark;
           --d2l-color-ferrite: #e2e8f0 !important;
@@ -151,7 +351,6 @@
           color: #e2e8f0 !important;
         }
 
-        /* Bovenste witte Ufora-headerbalk donker maken */
         header,
         header d2l-navigation-main-header,
         header .d2l-navigation-s-header,
@@ -171,8 +370,9 @@
           color: #e2e8f0 !important;
         }
 
-        /* Kaarten, widgets, tegels, tabellen en formulieren */
         .d2l-widget,
+        .d2l-widget-content,
+        .d2l-widget-content-padding,
         .d2l-tile,
         .d2l-box,
         .d2l-card,
@@ -183,7 +383,8 @@
         d2l-dropdown-content,
         d2l-menu,
         .d2l-table,
-        .d2l-grid {
+        .d2l-grid,
+        .d2l-htmlblock-untrusted {
           background-color: #161d2b !important;
           color: #e2e8f0 !important;
           border-color: #26334a !important;
@@ -211,9 +412,7 @@
           border-color: #334155 !important;
         }
 
-        /* Ufora+ eigen dropdowns & vakswitcher in donkere modus */
         #ufora-plus-course-switcher,
-        #ufora-plus-home-ander-menu,
         #ufora-plus-course-ander-menu {
           background: #161d2b !important;
           border-color: #2c3a52 !important;
@@ -227,13 +426,11 @@
         }
 
         #ufora-plus-course-switcher .up-sw-item,
-        #ufora-plus-home-ander-menu a,
         #ufora-plus-course-ander-menu a {
           color: #e2e8f0 !important;
         }
 
         #ufora-plus-course-switcher .up-sw-item:hover,
-        #ufora-plus-home-ander-menu a:hover,
         #ufora-plus-course-ander-menu a:hover {
           background: #223047 !important;
         }
@@ -244,7 +441,6 @@
           color: ${accentLight} !important;
         }
 
-        /* Zorg dat het UGent-logo goed leesbaar blijft op donkere header */
         header .d2l-navigation-s-logo-wrapper img,
         header d2l-navigation-link-image img {
           filter: brightness(0) invert(1) !important;
@@ -253,6 +449,18 @@
     }
 
     style.textContent = css;
+    syncShadowAndIframes(document, isDark, isCustomAccent, accent, accentLight, rgb);
+  }
+
+  function scheduleShadowSync() {
+    if (shadowScanTimer) clearTimeout(shadowScanTimer);
+    shadowScanTimer = setTimeout(() => {
+      const isDark = resolveDarkMode(currentTheme);
+      const accent = normalizeHex(currentAccent);
+      const isCustomAccent = accent !== DEFAULT_ACCENT;
+      if (!isDark && !isCustomAccent) return;
+      syncShadowAndIframes(document, isDark, isCustomAccent, accent, lightenHex(accent, 0.28), hexToRgb(accent));
+    }, 200);
   }
 
   function init() {
@@ -263,6 +471,24 @@
         currentTheme = data.settings?.theme || 'light';
         currentAccent = normalizeHex(data.settings?.accentColor || DEFAULT_ACCENT);
         applyThemeStyles();
+
+        // Brightspace webcomponents (d2l-navigation-main-footer, d2l-card, ...) laden asynchroon
+        const startObserving = () => {
+          scheduleShadowSync();
+          setTimeout(scheduleShadowSync, 800);
+          setTimeout(scheduleShadowSync, 2000);
+          if (document.body && typeof MutationObserver !== 'undefined') {
+            const obs = new MutationObserver(scheduleShadowSync);
+            obs.observe(document.body, { childList: true, subtree: true });
+            setTimeout(() => obs.disconnect(), 12000);
+          }
+        };
+
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', startObserving, { once: true });
+        } else {
+          startObserving();
+        }
       });
 
       chrome.storage.onChanged.addListener((changes, area) => {
