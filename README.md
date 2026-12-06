@@ -4,6 +4,7 @@ Een Chrome-extensie die jouw hele **Ufora-ervaring aan de UGent** overzichtelijk
 
 ## Functies
 
+* **Dark Mode & aanpasbare accentkleur:** Schakel met één klik Dark Mode in over heel Ufora en verander het UGent-blauw (header, footer, links en knoppen) naar je eigen favoriete kleur (bv. oranje, groen, paars of een eigen kleurkiezer).
 * **Lessenrooster in Ufora (TimeEdit + Ufora-deadlines):** Klikken op **Agenda** toont je UGent TimeEdit-rooster en Ufora-deadlines rechtstreeks ingesloten onder de blauwe Ufora-header, met 1-klik koppeling.
 * **Snelle vakswitcher op hover:** Hover over het UGent-logo of het huidig geopende vak bovenaan om meteen een lijst met al je vakken + Home te zien en in één klik te wisselen.
 * **Opgeruimde homepagina:**

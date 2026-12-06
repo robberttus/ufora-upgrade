@@ -44,6 +44,7 @@ const appState = {
   settings: {
     showWeekend: 'auto',
     theme: 'light',
+    accentColor: '#1e64c8',
     showCourseCode: false,
     includeUfora: true,
     highlightActiveNav: true,
@@ -152,6 +153,8 @@ const els = {
   settingShowCode: document.getElementById('settingShowCode'),
   settingWeekend: document.getElementById('settingWeekend'),
   settingTheme: document.getElementById('settingTheme'),
+  settingAccentSwatches: document.getElementById('settingAccentSwatches'),
+  settingAccentCustom: document.getElementById('settingAccentCustom'),
   settingHighlightActiveNav: document.getElementById('settingHighlightActiveNav'),
   settingCourseSwitcher: document.getElementById('settingCourseSwitcher'),
   settingHomeSplitTabs: document.getElementById('settingHomeSplitTabs'),
@@ -1190,7 +1193,7 @@ function renderToolCheckboxes(container, toolNames, emptyText = '', isHome = fal
 
 function renderSettingsToolsSection() {
   const splitOn = appState.settings.homeSplitTabs !== false;
-  const homeDefaults = splitOn ? DEFAULT_HOME_ALL_ITEMS : ['Agenda'];
+  const homeDefaults = splitOn ? DEFAULT_HOME_ALL_ITEMS : ['Ufora', 'Agenda'];
   const homeTools = mergeToolLists(homeDefaults, appState.discoveredTools?.homeTools || []).filter((n) =>
     splitOn ? true : !/^(vakken|aankondigingen)$/i.test(n)
   );
@@ -1221,6 +1224,13 @@ function openSettingsModal() {
     appState.settings.theme === 'dark' || appState.settings.theme === 'system'
       ? appState.settings.theme
       : 'light';
+  const accent = appState.settings.accentColor || '#1e64c8';
+  if (els.settingAccentCustom) els.settingAccentCustom.value = accent;
+  if (els.settingAccentSwatches) {
+    els.settingAccentSwatches.querySelectorAll('.accent-dot').forEach((btn) => {
+      btn.style.borderColor = btn.dataset.color?.toLowerCase() === accent.toLowerCase() ? 'var(--text)' : 'transparent';
+    });
+  }
   els.settingHighlightActiveNav.checked = appState.settings.highlightActiveNav !== false;
   els.settingCourseSwitcher.checked = appState.settings.courseSwitcherEnabled !== false;
   els.settingHomeSplitTabs.checked = appState.settings.homeSplitTabs !== false;
@@ -1384,6 +1394,10 @@ async function loadInitialState() {
   appState.discoveredHeaderItems = st.discoveredHeaderItems || { home: [], course: [] };
 
   applyTheme(appState.settings.theme);
+  if (/^#[0-9a-f]{6}$/i.test(appState.settings.accentColor || '')) {
+    document.documentElement.style.setProperty('--accent', appState.settings.accentColor);
+    document.documentElement.style.setProperty('--accent-hover', appState.settings.accentColor);
+  }
 
   if (appState.demoMode) {
     appState.timeeditEvents = generateDemoEvents();
@@ -1594,6 +1608,10 @@ function bindEvents() {
   els.settingTheme.addEventListener('change', async () => {
     appState.settings.theme = els.settingTheme.value;
     applyTheme(appState.settings.theme);
+  if (/^#[0-9a-f]{6}$/i.test(appState.settings.accentColor || '')) {
+    document.documentElement.style.setProperty('--accent', appState.settings.accentColor);
+    document.documentElement.style.setProperty('--accent-hover', appState.settings.accentColor);
+  }
     await sendMessage({
       type: 'UPDATE_SETTINGS',
       settings: { theme: appState.settings.theme },
@@ -1616,8 +1634,39 @@ function bindEvents() {
     });
   });
 
+  const applyAccent = async (color) => {
+    appState.settings.accentColor = color;
+    document.documentElement.style.setProperty('--accent', color);
+    document.documentElement.style.setProperty('--accent-hover', color);
+    if (els.settingAccentCustom) els.settingAccentCustom.value = color;
+    if (els.settingAccentSwatches) {
+      els.settingAccentSwatches.querySelectorAll('.accent-dot').forEach((btn) => {
+        btn.style.borderColor = btn.dataset.color?.toLowerCase() === color.toLowerCase() ? 'var(--text)' : 'transparent';
+      });
+    }
+    await sendMessage({
+      type: 'UPDATE_SETTINGS',
+      settings: { accentColor: color },
+    });
+  };
+  if (els.settingAccentSwatches) {
+    els.settingAccentSwatches.querySelectorAll('.accent-dot').forEach((btn) => {
+      btn.addEventListener('click', () => applyAccent(btn.dataset.color));
+    });
+  }
+  if (els.settingAccentCustom) {
+    els.settingAccentCustom.addEventListener('input', () => applyAccent(els.settingAccentCustom.value));
+  }
+
   els.settingHomeSplitTabs.addEventListener('change', async () => {
     appState.settings.homeSplitTabs = els.settingHomeSplitTabs.checked;
+    if (!appState.settings.homeSplitTabs && !appState.pinnedHomeTools.some((x) => /^ufora$/i.test(x))) {
+      appState.pinnedHomeTools = ['Ufora', ...appState.pinnedHomeTools];
+      await sendMessage({
+        type: 'UPDATE_PINNED_HOME_TOOLS',
+        pinnedHomeTools: appState.pinnedHomeTools,
+      });
+    }
     renderSettingsToolsSection();
     await sendMessage({
       type: 'UPDATE_SETTINGS',

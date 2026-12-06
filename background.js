@@ -5,6 +5,7 @@ import { fetchUforaCalendarEvents, normalizeUforaRawEvents } from './lib/ufora-a
 const DEFAULT_SETTINGS = {
   showWeekend: 'auto',        // 'auto' | 'always' | 'never'
   theme: 'light',             // 'light' | 'dark' | 'system' (standaard licht zoals Ufora)
+  accentColor: '#1e64c8',     // UGent blauw standaard; aanpasbaar naar bv. oranje, groen, paars, ...
   showCourseCode: false,
   includeUfora: true,         // Toon ook deadlines & items uit de eigen Ufora-agenda
   highlightActiveNav: true,   // Onderstreep actieve pagina in de blauwe Ufora-header

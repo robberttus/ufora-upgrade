@@ -20,6 +20,9 @@ const nextDeadlineTitle = document.getElementById('nextDeadlineTitle');
 const nextDeadlineMeta = document.getElementById('nextDeadlineMeta');
 const setupCard = document.getElementById('setupCard');
 const openScheduleBtn = document.getElementById('openScheduleBtn');
+const themeSelect = document.getElementById('themeSelect');
+const popupAccentSwatches = document.getElementById('popupAccentSwatches');
+const popupAccentCustom = document.getElementById('popupAccentCustom');
 const enabledToggle = document.getElementById('enabledToggle');
 const highlightNavToggle = document.getElementById('highlightNavToggle');
 const courseSwitcherToggle = document.getElementById('courseSwitcherToggle');
@@ -57,7 +60,7 @@ function formatDayLabel(date, now) {
   return `${DAY_NAMES[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]}`;
 }
 
-function applyTheme(themePref) {
+function applyTheme(themePref, accentColor = '#1e64c8') {
   const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
   let resolved = 'light';
   if (themePref === 'dark') {
@@ -66,6 +69,20 @@ function applyTheme(themePref) {
     resolved = prefersDark ? 'dark' : 'light';
   }
   document.documentElement.setAttribute('data-theme', resolved);
+  if (/^#[0-9a-f]{6}$/i.test(accentColor || '')) {
+    document.documentElement.style.setProperty('--accent', accentColor);
+    document.documentElement.style.setProperty('--accent-hover', accentColor);
+  }
+}
+
+function syncAccentSwatches(color) {
+  const clean = (color || '#1e64c8').toLowerCase();
+  if (popupAccentCustom) popupAccentCustom.value = clean;
+  if (popupAccentSwatches) {
+    popupAccentSwatches.querySelectorAll('.swatch').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.color?.toLowerCase() === clean);
+    });
+  }
 }
 
 function renderNextEvent(timedEvents, uforaEvents) {
@@ -133,7 +150,7 @@ function updatePinnedCount() {
 
 function renderAllPopupPinLists() {
   const splitOn = homeSplitTabsToggle.checked;
-  const homeDefaults = splitOn ? DEFAULT_HOME_ALL_ITEMS : ['Agenda'];
+  const homeDefaults = splitOn ? DEFAULT_HOME_ALL_ITEMS : ['Ufora', 'Agenda'];
   const homeNames = mergeToolLists(homeDefaults, currentDiscovered.homeTools || []).filter((n) =>
     splitOn ? true : !/^(vakken|aankondigingen)$/i.test(n)
   );
@@ -215,7 +232,10 @@ async function init() {
     }
 
     const state = res.state;
-    applyTheme(state.settings?.theme || 'light');
+    const accent = state.settings?.accentColor || '#1e64c8';
+    applyTheme(state.settings?.theme || 'light', accent);
+    themeSelect.value = state.settings?.theme || 'light';
+    syncAccentSwatches(accent);
     enabledToggle.checked = state.enabled !== false;
     highlightNavToggle.checked = state.settings?.highlightActiveNav !== false;
     courseSwitcherToggle.checked = state.settings?.courseSwitcherEnabled !== false;
@@ -279,6 +299,33 @@ openScheduleBtn.addEventListener('click', () => {
   });
 });
 
+themeSelect.addEventListener('change', () => {
+  const theme = themeSelect.value;
+  applyTheme(theme, popupAccentCustom?.value || '#1e64c8');
+  chrome.runtime.sendMessage({
+    type: 'UPDATE_SETTINGS',
+    settings: { theme },
+  });
+});
+
+function setAccentColor(color) {
+  syncAccentSwatches(color);
+  applyTheme(themeSelect.value, color);
+  chrome.runtime.sendMessage({
+    type: 'UPDATE_SETTINGS',
+    settings: { accentColor: color },
+  });
+}
+
+if (popupAccentSwatches) {
+  popupAccentSwatches.querySelectorAll('.swatch').forEach((btn) => {
+    btn.addEventListener('click', () => setAccentColor(btn.dataset.color));
+  });
+}
+if (popupAccentCustom) {
+  popupAccentCustom.addEventListener('input', () => setAccentColor(popupAccentCustom.value));
+}
+
 enabledToggle.addEventListener('change', () => {
   chrome.runtime.sendMessage({
     type: 'UPDATE_SETTINGS',
@@ -301,10 +348,18 @@ courseSwitcherToggle.addEventListener('change', () => {
 });
 
 homeSplitTabsToggle.addEventListener('change', () => {
+  const splitOn = homeSplitTabsToggle.checked;
+  if (!splitOn && !currentPinnedHomeTools.some((x) => /^ufora$/i.test(x))) {
+    currentPinnedHomeTools = ['Ufora', ...currentPinnedHomeTools];
+    chrome.runtime.sendMessage({
+      type: 'UPDATE_PINNED_HOME_TOOLS',
+      pinnedHomeTools: currentPinnedHomeTools,
+    });
+  }
   renderAllPopupPinLists();
   chrome.runtime.sendMessage({
     type: 'UPDATE_SETTINGS',
-    settings: { homeSplitTabs: homeSplitTabsToggle.checked },
+    settings: { homeSplitTabs: splitOn },
   });
 });
 

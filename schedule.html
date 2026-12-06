@@ -286,15 +286,32 @@
         <div class="setting-row">
           <div>
             <div class="setting-label-row">
-              <span class="setting-label">Thema</span>
-              <button type="button" class="info-tip" data-tip="Kies het kleurenthema van het lessenrooster. Ufora licht sluit naadloos aan op de witte achtergrond van Ufora." aria-label="Uitleg">i</button>
+              <span class="setting-label">Thema (Dark Mode)</span>
+              <button type="button" class="info-tip" data-tip="Kies het kleurenthema voor heel Ufora en het lessenrooster: licht, Dark Mode of volg je systeem." aria-label="Uitleg">i</button>
             </div>
           </div>
           <select id="settingTheme" class="select-input">
             <option value="light">Ufora licht (standaard)</option>
-            <option value="dark">Donker</option>
+            <option value="dark">Donker (Dark Mode)</option>
             <option value="system">Volg systeem</option>
           </select>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label-row">
+              <span class="setting-label">Accentkleur Ufora</span>
+              <button type="button" class="info-tip" data-tip="Past al het UGent-blauw op Ufora (header, footer, knoppen en links) aan naar jouw gekozen accentkleur." aria-label="Uitleg">i</button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;" id="settingAccentSwatches">
+            <button type="button" class="accent-dot" data-color="#1e64c8" style="width:20px;height:20px;border-radius:999px;border:2px solid transparent;background:#1e64c8;cursor:pointer;" title="UGent Blauw"></button>
+            <button type="button" class="accent-dot" data-color="#ea580c" style="width:20px;height:20px;border-radius:999px;border:2px solid transparent;background:#ea580c;cursor:pointer;" title="Oranje"></button>
+            <button type="button" class="accent-dot" data-color="#16a34a" style="width:20px;height:20px;border-radius:999px;border:2px solid transparent;background:#16a34a;cursor:pointer;" title="Groen"></button>
+            <button type="button" class="accent-dot" data-color="#7c3aed" style="width:20px;height:20px;border-radius:999px;border:2px solid transparent;background:#7c3aed;cursor:pointer;" title="Paars"></button>
+            <button type="button" class="accent-dot" data-color="#db2777" style="width:20px;height:20px;border-radius:999px;border:2px solid transparent;background:#db2777;cursor:pointer;" title="Roze"></button>
+            <input type="color" id="settingAccentCustom" value="#1e64c8" style="width:24px;height:24px;border:1px solid var(--border);border-radius:999px;padding:0;cursor:pointer;" title="Eigen kleur kiezen" />
+          </div>
         </div>
 
         <hr class="divider" />

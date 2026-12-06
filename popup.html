@@ -46,6 +46,33 @@
     <div class="toggles-card">
       <div class="toggle-item">
         <div class="toggle-label-row">
+          <span class="toggle-title">Thema (Dark Mode)</span>
+          <button type="button" class="info-tip" data-tip="Kies tussen licht thema, Dark Mode of systeemthema voor heel Ufora en het lessenrooster." aria-label="Uitleg">i</button>
+        </div>
+        <select id="themeSelect" class="popup-select">
+          <option value="light">Licht</option>
+          <option value="dark">Donker</option>
+          <option value="system">Systeem</option>
+        </select>
+      </div>
+
+      <div class="toggle-item">
+        <div class="toggle-label-row">
+          <span class="toggle-title">Accentkleur Ufora</span>
+          <button type="button" class="info-tip" data-tip="Past al het UGent-blauw in Ufora (header, footer, knoppen en links) aan naar jouw gekozen kleur." aria-label="Uitleg">i</button>
+        </div>
+        <div class="accent-swatches" id="popupAccentSwatches">
+          <button type="button" class="swatch" data-color="#1e64c8" style="background:#1e64c8" title="UGent Blauw"></button>
+          <button type="button" class="swatch" data-color="#ea580c" style="background:#ea580c" title="Oranje"></button>
+          <button type="button" class="swatch" data-color="#16a34a" style="background:#16a34a" title="Groen"></button>
+          <button type="button" class="swatch" data-color="#7c3aed" style="background:#7c3aed" title="Paars"></button>
+          <button type="button" class="swatch" data-color="#db2777" style="background:#db2777" title="Roze"></button>
+          <input type="color" id="popupAccentCustom" class="swatch-picker" value="#1e64c8" title="Eigen kleur kiezen" />
+        </div>
+      </div>
+
+      <div class="toggle-item">
+        <div class="toggle-label-row">
           <span class="toggle-title">Vervang Ufora Agenda-knop</span>
           <button type="button" class="info-tip" data-tip="Toont je TimeEdit-lessenrooster rechtstreeks op de Agenda-pagina van Ufora." aria-label="Uitleg">i</button>
         </div>
