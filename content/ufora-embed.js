@@ -90,11 +90,11 @@
         display: block !important;
         width: 100% !important;
         max-width: none !important;
-        min-height: 460px !important;
+        min-height: 0 !important;
         margin: 0 !important;
         padding: 0 !important;
         border: 0 !important;
-        background: #ffffff !important;
+        background: transparent !important;
         overflow: hidden !important;
         box-sizing: border-box !important;
       }
@@ -110,7 +110,7 @@
         border: 0 !important;
         margin: 0 !important;
         padding: 0 !important;
-        background: #ffffff !important;
+        background: transparent !important;
       }
     `;
     (document.head || document.documentElement).appendChild(style);
@@ -182,13 +182,10 @@
       : 0;
     const topOffset = Math.max(hostTop, headerBottom);
 
-    // Zorg dat het iframe altijd zijn volledige eigen inhoudshoogte krijgt (0 interne scrollbars!)
-    // en minstens de resterende schermhoogte vult. Enkel de pagina zelf scrollt dus indien nodig.
-    const minViewportHeight = Math.max(460, window.innerHeight - topOffset);
+    // Gebruik exact de gerapporteerde inhoudshoogte zodat er geen lege balk onder de agenda-footer ontstaat
+    const fallbackHeight = Math.max(420, window.innerHeight - topOffset);
     const targetHeight =
-      reportedContentHeight > 0
-        ? Math.max(minViewportHeight, reportedContentHeight)
-        : minViewportHeight;
+      reportedContentHeight > 0 ? reportedContentHeight : fallbackHeight;
     embedHost.style.height = `${targetHeight}px`;
   }
 
