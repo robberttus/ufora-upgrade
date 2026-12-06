@@ -132,8 +132,13 @@ body {
 html.is-embedded,
 body.is-embedded {
   height: auto;
-  min-height: 100%;
+  min-height: 100vh;
   overflow: hidden;
+}
+
+body.is-embedded {
+  display: flex;
+  flex-direction: column;
 }
 
 body.is-embedded {
@@ -208,6 +213,7 @@ body.is-embedded .onboarding {
 body.is-embedded .footer {
   height: 28px;
   padding: 0 20px;
+  margin-top: auto;
 }
 
 body.is-embedded .modal-backdrop {

@@ -182,10 +182,12 @@
       : 0;
     const topOffset = Math.max(hostTop, headerBottom);
 
-    // Gebruik exact de gerapporteerde inhoudshoogte zodat er geen lege balk onder de agenda-footer ontstaat
-    const fallbackHeight = Math.max(420, window.innerHeight - topOffset);
+    // Vul minstens de volledige resterende schermhoogte zodat er geen lege strook onder de footer overblijft
+    const minViewportHeight = Math.max(420, window.innerHeight - topOffset);
     const targetHeight =
-      reportedContentHeight > 0 ? reportedContentHeight : fallbackHeight;
+      reportedContentHeight > 0
+        ? Math.max(minViewportHeight, reportedContentHeight)
+        : minViewportHeight;
     embedHost.style.height = `${targetHeight}px`;
   }
 
