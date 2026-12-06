@@ -696,7 +696,20 @@ function renderWeekView(dayCount, visibleEvents) {
   }
 
   const totalHours = endHour - startHour;
-  const totalHeight = totalHours * HOUR_HEIGHT;
+  let hourHeight = HOUR_HEIGHT;
+  if (IS_EMBEDDED && totalHours > 0) {
+    const topbarH = document.querySelector('.topbar')?.offsetHeight || 44;
+    const demoH = els.demoBanner.classList.contains('hidden') ? 0 : els.demoBanner.offsetHeight;
+    const errH = els.errorBanner.classList.contains('hidden') ? 0 : els.errorBanner.offsetHeight;
+    const hdrH = els.weekDayHeaders.offsetHeight || 46;
+    const allDayH = els.allDayRow.classList.contains('hidden') ? 0 : els.allDayRow.offsetHeight;
+    const footerH = els.statusFooter.classList.contains('hidden') ? 0 : els.statusFooter.offsetHeight || 28;
+    const availH = window.innerHeight - topbarH - demoH - errH - hdrH - allDayH - footerH - 2;
+    if (availH > totalHours * HOUR_HEIGHT) {
+      hourHeight = Math.floor(availH / totalHours);
+    }
+  }
+  const totalHeight = totalHours * hourHeight;
 
   // 4. Bouw het roostergrid
   els.weekGridBody.style.gridTemplateColumns = gridCols;
@@ -710,7 +723,7 @@ function renderWeekView(dayCount, visibleEvents) {
     if (h === startHour) continue; // Voorkom afgeknipt label bovenaan
     const lbl = document.createElement('div');
     lbl.className = 'time-slot-label';
-    lbl.style.top = `${(h - startHour) * HOUR_HEIGHT}px`;
+    lbl.style.top = `${(h - startHour) * hourHeight}px`;
     lbl.textContent = `${String(h).padStart(2, '0')}:00`;
     timeCol.appendChild(lbl);
   }
@@ -727,7 +740,7 @@ function renderWeekView(dayCount, visibleEvents) {
 
     // Uur- en halfuurlijnen
     for (let h = startHour; h < endHour; h++) {
-      const top = (h - startHour) * HOUR_HEIGHT;
+      const top = (h - startHour) * hourHeight;
       if (h > startHour) {
         const line = document.createElement('div');
         line.className = 'hour-line';
@@ -736,7 +749,7 @@ function renderWeekView(dayCount, visibleEvents) {
       }
       const halfLine = document.createElement('div');
       halfLine.className = 'half-hour-line';
-      halfLine.style.top = `${top + HOUR_HEIGHT / 2}px`;
+      halfLine.style.top = `${top + hourHeight / 2}px`;
       col.appendChild(halfLine);
     }
 
@@ -753,8 +766,8 @@ function renderWeekView(dayCount, visibleEvents) {
       const clampedStart = Math.max(0, startMin);
       const clampedEnd = Math.min(totalHours * 60, Math.max(clampedStart + 25, endMin));
 
-      const topPx = (clampedStart / 60) * HOUR_HEIGHT + 1;
-      const heightPx = Math.max(26, ((clampedEnd - clampedStart) / 60) * HOUR_HEIGHT - 3);
+      const topPx = (clampedStart / 60) * hourHeight + 1;
+      const heightPx = Math.max(26, ((clampedEnd - clampedStart) / 60) * hourHeight - 3);
 
       const widthPct = (item.span / item.totalCols) * 100;
       const leftPct = (item.col / item.totalCols) * 100;
@@ -815,7 +828,7 @@ function renderWeekView(dayCount, visibleEvents) {
       if (nowMin >= 0 && nowMin <= totalHours * 60) {
         const nowLine = document.createElement('div');
         nowLine.className = 'now-indicator';
-        nowLine.style.top = `${(nowMin / 60) * HOUR_HEIGHT}px`;
+        nowLine.style.top = `${(nowMin / 60) * hourHeight}px`;
         col.appendChild(nowLine);
       }
     }
